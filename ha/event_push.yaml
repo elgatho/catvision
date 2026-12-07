@@ -1,0 +1,111 @@
+blueprint:
+  name: CATvision - push notification with snapshot
+  description: >
+    Sends a push notification with the snapshot taken at the moment of an NVR PoC
+    event (one instance per camera). Uses the "Czas ostatniego zdarzenia" sensor
+    and the "Ostatnie zdarzenie" image entity published by NVR PoC over MQTT.
+  domain: automation
+  author: NVR PoC
+  source_url: https://github.com/elgatho/catvision/blob/main/ha/event_push.yaml
+  homeassistant:
+    min_version: "2024.10.0"
+  input:
+    devices:
+      name: Camera
+      icon: mdi:cctv
+      input:
+        event_sensor:
+          name: Last event time sensor
+          selector:
+            entity:
+              domain: sensor
+              device_class: timestamp
+              integration: mqtt
+        event_image:
+          name: Last event image
+          selector:
+            entity:
+              domain: image
+              integration: mqtt
+        notify_action:
+          name: Notification
+          description: Action that sends the push (e.g. notify.mobile_app_xxx). Receives title, message and data (image, url).
+          selector:
+            action: {}
+    settings:
+      name: Settings
+      icon: mdi:cog
+      collapsed: true
+      input:
+        event_types:
+          name: Event types
+          description: Only these event types send a push.
+          default: [vmd, linedetection, fielddetection, facedetection, videoloss]
+          selector:
+            select:
+              multiple: true
+              options: [vmd, linedetection, fielddetection, regionentrance, regionexiting, facedetection, videoloss, tamperdetection]
+        quiet_minutes:
+          name: Quiet window
+          description: Minimum minutes between pushes.
+          default: 5
+          selector:
+            number: { min: 0, max: 120, unit_of_measurement: min, mode: box }
+        active_from:
+          name: Active from
+          default: "00:00:00"
+          selector: { time: {} }
+        active_to:
+          name: Active to
+          default: "23:59:59"
+          selector: { time: {} }
+        playback_url:
+          name: NVR UI base URL
+          default: http://nvr.local/ui/
+          selector: { text: {} }
+        camera_id:
+          name: NVR camera number (for the Open recording link)
+          default: 1
+          selector:
+            number: { min: 1, max: 32, mode: box }
+
+mode: single
+max_exceeded: silent
+
+variables:
+  event_sensor: !input event_sensor
+  event_image: !input event_image
+  event_types: !input event_types
+  quiet_minutes: !input quiet_minutes
+  playback_url: !input playback_url
+  camera_id: !input camera_id
+
+triggers:
+  - trigger: state
+    entity_id: !input event_sensor
+    not_from: [unavailable, unknown]
+    not_to: [unavailable, unknown]
+
+conditions:
+  - condition: template
+    alias: Event type allowed
+    value_template: "{{ state_attr(event_sensor, 'type') in event_types }}"
+  - condition: time
+    after: !input active_from
+    before: !input active_to
+  - condition: template
+    alias: Outside quiet window
+    value_template: >
+      {% set last = this.attributes.last_triggered %}
+      {{ last is none or (now() - last).total_seconds() >= quiet_minutes | float(0) * 60 }}
+
+actions:
+  - variables:
+      ev_type: "{{ state_attr(event_sensor, 'type') }}"
+      ev_ts: "{{ as_timestamp(states(event_sensor)) | int(0) }}"
+      title: "{{ state_attr(event_sensor, 'friendly_name') | default('NVR') }}: {{ ev_type }}"
+      message: "{{ ev_type }} {{ ev_ts | timestamp_custom('%H:%M:%S') }}"
+      image_url: "{{ state_attr(event_image, 'entity_picture') }}"
+      open_url: "{{ playback_url }}#/playback?cam={{ camera_id | int(1) }}&t={{ ev_ts }}"
+  - alias: Run user notification (variables title, message, image_url, open_url)
+    sequence: !input notify_action

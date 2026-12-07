@@ -1,0 +1,22 @@
+# Start:  docker compose -f deploy/docker-compose.yml up -d --build
+# Then open http://<host>:8080/ui/ - the first visit asks you to create the administrator account.
+# (Headless alternative: set NVR_USER / NVR_PASSWORD once; they only seed the account on first start.)
+services:
+  nvr:
+    build: {context: .., dockerfile: deploy/Dockerfile}
+    image: catvision:latest
+    restart: unless-stopped
+    environment:
+      TZ: ${TZ:-UTC}
+      DEVICE_TZ: ${TZ:-UTC}
+      # NVR_USER: admin
+      # NVR_PASSWORD: ...     # optional, only seeds the admin account when none exists yet
+      # MQTT_HOST: ...        # optional, MQTT is normally configured in the panel (System > MQTT)
+      # REC_SEG: 300          # recording segment length [s]
+      # KEEP_DAYS: 7          # retention [days]
+      # MOTION_ONLY: 1        # 0 = record continuously
+    ports: ["8080:8080", "7681:7681", "8000:8000"]
+    volumes:
+      - ${DATA_DIR:-./data}:/data
+      # recording disks: every directory under /disks is a separate disk (System > Storage)
+      # - /path/to/disk1:/disks/hdd1

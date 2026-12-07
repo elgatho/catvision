@@ -1,0 +1,10 @@
+*.db
+*.db-*
+*.log
+__pycache__/
+recordings/
+data/
+dist/
+_archive/
+.env
+*.pyc

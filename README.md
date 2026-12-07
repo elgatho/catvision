@@ -1,0 +1,70 @@
+# CATvision
+
+A self-hosted, lightweight **network video recorder (NVR) written in Python** that sits in front of your IP cameras (RTSP/ONVIF), records them, and presents itself to the outside world as a Hikvision-style NVR. That lets the Hik-Connect mobile app and the Home Assistant `hikvision_next` integration work with cameras that have no cloud support of their own.
+
+*(Polish version: [README.pl.md](README.pl.md))*
+
+> **Disclaimer.** CATvision is an independent project. It is **not affiliated with, endorsed by or sponsored by** Hangzhou Hikvision Digital Technology, Annke, EZVIZ, Dahua or any other manufacturer. Hikvision, Hik-Connect, ISAPI, Annke, EZVIZ and Dahua are trademarks of their respective owners and are used here only to describe compatibility. The protocol behaviour was implemented for interoperability purposes. No vendor firmware or proprietary code is included.
+
+![Overview](docs/screenshots/02-overview.png)
+
+## Features
+
+- **Live view** – grid 1/4/9/16, camera selection and layout saved per browser, full-screen main stream, JPEG snapshots, low-latency WebSocket streaming (H.264/H.265 → browser).
+- **Recording & playback** – continuous or motion-only recording, segmented files, timeline playback with seeking, per-camera and per-disk retention.
+- **Multiple disks** – every folder under `/disks/<name>` is a separate recording disk; quota, minimum free space, overwrite-oldest, per-camera disk assignment, "continuous retention" (keep everything for N hours, then only event segments).
+- **Events** – motion detection, camera alarm streams, event log, last-event snapshots, e-mail notifications (SMTP), schedules and holidays.
+- **Video / image settings** – stream parameters, OSD, privacy masks, PTZ.
+- **Intercom** – SIP-based door-station integration and PWA call screen.
+- **Home Assistant** – MQTT auto-discovery (sensors, cameras, event images, push helper in `ha/event_push.yaml`) and a Hikvision-compatible ISAPI endpoint for `hikvision_next`.
+- **Hik-Connect compatible** – emulation of the ISAPI, ONVIF and SDK (port 8000) protocols so the mobile app can see live video and playback.
+- **Mobile PWA** – installable web app with Web Push notifications.
+- **Everything is configured in the web panel** – accounts, cameras, disks, SMTP, MQTT, TLS certificate. No passwords live in files or in the source code.
+- **Backup** – configuration backup/restore.
+- No build step for the UI (Preact + htm, vendored, no CDN – works offline).
+
+## Quick start
+
+```bash
+git clone https://github.com/elgatho/catvision.git
+cd catvision
+docker compose -f deploy/docker-compose.yml up -d --build
+```
+
+Or use the prebuilt image (published to GHCR on every `v*` tag):
+
+```bash
+docker compose -f deploy/docker-compose.ghcr.yml up -d
+```
+
+Open `http://<host>:8080/ui/`. On first start CATvision asks you to **create the administrator account** – there are no default credentials:
+
+![First-run setup](docs/screenshots/01-first-run-setup.png)
+
+Then add cameras under *Camera management* (RTSP main/sub stream URLs, ONVIF or ISAPI protocol), and set up the rest in the panel. Recordings are stored in the `./data` volume, extra recording disks can be mounted as `/disks/<name>`.
+
+Optional environment variables (see `deploy/docker-compose.yml`): `TZ`, `NVR_USER`/`NVR_PASSWORD` (one-time headless seeding of the first account only), `REC_SEG`, `KEEP_DAYS`, `MOTION_ONLY`.
+
+Ports: `8080` HTTP (UI, ISAPI), `8443` HTTPS, `7681/7682` WebSocket streaming, `8000` SDK, `5060/udp` SIP.
+
+## Screenshots
+
+| | |
+|---|---|
+| ![Live](docs/screenshots/04-live.png) Live grid | ![Cameras](docs/screenshots/03-cameras.png) Cameras |
+| ![Playback](docs/screenshots/13-playback.png) Playback | ![Storage](docs/screenshots/05-storage.png) Storage management |
+| ![Event settings](docs/screenshots/10-event-settings.png) Event settings | ![Video](docs/screenshots/11-video.png) Video settings |
+| ![MQTT](docs/screenshots/06-mqtt.png) MQTT / Home Assistant | ![Users](docs/screenshots/07-users.png) Users |
+| ![SMTP](docs/screenshots/16-smtp.png) SMTP | ![Display](docs/screenshots/12-display.png) Display / OSD |
+
+## Security
+
+See [SECURITY.md](SECURITY.md). Short version: run it on a trusted LAN, do not expose it to the internet.
+
+## Development
+
+Pure Python 3.11 standard library plus `cryptography` (Web Push) and `ffmpeg` for transcoding. Entry point: `aio.py` (starts the relay, API, WebSocket, SDK, recorder and motion processes). Smoke test: `python3 tests/smoke.py http://<host>:8080`.
+
+## License
+
+[MIT](LICENSE). Third-party components: [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md).

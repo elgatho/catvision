@@ -1,0 +1,10 @@
+_archive
+tests
+tools
+*.db
+*.log
+__pycache__
+*.pyc
+.git
+deploy/*.yml
+*.md
