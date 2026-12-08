@@ -506,7 +506,7 @@ class H(BaseHTTPRequestHandler):
                 else:
                     j = json.loads(self.rfile.read(n) or b"{}")
                     cfg = ntpd.set_config(j)
-                    if cfg["enabled"] and cfg["auto_cams"] and j.get("apply"):
+                    if j.get("apply"):
                         ntpd.apply_all()
             except (ValueError, TypeError) as ex:
                 return self._send(400, json.dumps({"error": str(ex)}), "application/json")

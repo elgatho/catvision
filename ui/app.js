@@ -275,13 +275,15 @@ function Ntp() {
   if (!f) return html`<div class="soon">${msg || "Loading…"}</div>`;
   const post = async (url, b, m) => { try { setF(await api(url, {method: "POST", body: JSON.stringify(b)})); setMsg(m); } catch (e) { setMsg("Failed: " + e.message); } };
   const set = k => e => setF({...f, [k]: e.target.type === "checkbox" ? e.target.checked : e.target.value});
-  const save = apply => post("/poc/ntp", {enabled: f.enabled, auto_cams: f.auto_cams, address: f.address, apply}, apply ? "Saved. Applying to cameras…" : "Saved.");
+  const save = apply => post("/poc/ntp", {enabled: f.enabled, auto_cams: f.auto_cams, address: f.address, tz: f.tz, tz_cams: f.tz_cams, apply}, apply ? "Saved. Applying to cameras…" : "Saved.");
   return html`<div><h2>NTP time server</h2><div class="card" style="max-width:560px">
     <div class="s">Server: ${!f.enabled ? "disabled" : f.running ? "listening on UDP " + f.port + " (" + f.served + " requests served)" : "not running – " + f.error}</div>
     <label><input type="checkbox" checked=${f.enabled} onChange=${set("enabled")}/> NVR is an NTP server for cameras</label>
     <label><input type="checkbox" checked=${f.auto_cams} onChange=${set("auto_cams")}/> Set the NVR as NTP server in cameras automatically (on adding a camera)</label>
     <label>NVR address given to cameras (empty = detected automatically)<input value=${f.address} onInput=${set("address")}/></label>
-    <div class="row"><button onClick=${() => save(false)}>Save</button><button onClick=${() => save(true)} disabled=${!f.enabled || !f.auto_cams}>Save and apply to all cameras</button></div><div class="s">${msg}</div>
+    <label>Time zone<select value=${f.tz} onChange=${set("tz")}>${f.zones.map(z => html`<option value=${z}>${z}</option>`)}</select></label>
+    <label><input type="checkbox" checked=${f.tz_cams} onChange=${set("tz_cams")}/> Set this time zone in cameras (on adding a camera and on "apply to all")</label>
+    <div class="row"><button onClick=${() => save(false)}>Save</button><button onClick=${() => save(true)}>Save and apply to all cameras</button></div><div class="s">${msg}</div>
     ${f.cams.length > 0 && html`<table><thead><tr><th>Camera</th><th>Result</th><th>Time</th></tr></thead><tbody>${f.cams.map(c => html`<tr><td>${c.name || c.id}</td><td>${c.ok ? "OK" : "Error"} – ${c.msg}</td><td>${hhmm(c.ts)}</td></tr>`)}</tbody></table>`}
     <div class="s">Camera time mode is switched to NTP and the NVR is set as server 1. Time is taken from the NVR host clock (container).</div></div></div>`;
 }
