@@ -33,6 +33,8 @@ def is_intercom(cid):
             ok = True
     if ok:
         _SEEN.add(cid)
+        try: cams.intercom_mark(int(cid))
+        except Exception: pass
     _IS[cid] = (time.time(), ok)
     return ok
 

@@ -1,5 +1,5 @@
 """Magazyn kamer (SQLite) i generatory XML dla ISAPI: InputProxy / StreamingProxy / Streaming."""
-import os, sqlite3, re, time
+import os, sqlite3, re, time, json
 import db as _dbm
 import xml.etree.ElementTree as ET
 from xml.sax.saxutils import escape
@@ -374,6 +374,7 @@ def set_name(cid, name):
 
 
 def del_cam(cid):
+    intercom_mark(cid, False)
     with db() as c:
         return c.execute("DELETE FROM cameras WHERE id=?", (cid,)).rowcount
 
@@ -442,17 +443,67 @@ def _active_ids():
     return [c["id"] for c in list_cams() if c["enabled"]]
 
 
-def chan_of(cid):
-    """Numer kanalu ISAPI = pozycja wsrod aktywnych kamer (1..N bez dziur); nieaktywna -> None."""
+# --- stale miejsce domofonu: domofon (z zalozenia 1 szt.) ma ZAWSZE ten sam kanal, niezaleznie od id kamery w bazie.
+# Wymiana domofonu (nowe id) nie zmienia kanalu => encje HA (camera.*_701), kanal SDK/RTSP zostaja. Reszta kamer: 1..N z pominieciem tego numeru.
+INTERCOM_CH = int(os.environ.get("INTERCOM_CHAN", "7"))   # 0 = wylaczone (stare, czysto pozycyjne numerowanie)
+
+
+def _ic_file():
+    return os.path.join(os.path.dirname(os.path.abspath(DB)), "intercom_ids.json")
+
+
+def intercom_ids():
+    """Id kamer rozpoznanych kiedys jako domofon (zapamietane na dysku, zeby kanal nie skakal gdy domofon chwilowo nie odpowiada)."""
+    try:
+        return set(json.load(open(_ic_file())))
+    except (OSError, ValueError):
+        return set()
+
+
+def intercom_mark(cid, on=True):
+    ids = intercom_ids()
+    if (cid in ids) == on:
+        return
+    ids.add(cid) if on else ids.discard(cid)
+    try:
+        json.dump(sorted(ids), open(_ic_file(), "w"))
+    except OSError:
+        pass
+
+
+def _chan_map():
+    """cid -> kanal: pierwszy aktywny domofon = INTERCOM_CH, pozostale po kolei 1.. z pominieciem INTERCOM_CH."""
     a = _active_ids()
-    return a.index(cid) + 1 if cid in a else None
+    m = {}
+    ic = None
+    if INTERCOM_CH:
+        known = intercom_ids()
+        ic = next((i for i in a if i in known), None)
+        if ic is not None:
+            m[ic] = INTERCOM_CH
+    n = 0
+    for i in a:
+        if i == ic:
+            continue
+        n += 1
+        if ic is not None and n == INTERCOM_CH:
+            n += 1
+        m[i] = n
+    return m
+
+
+def chan_of(cid):
+    """Numer kanalu ISAPI: domofon = INTERCOM_CH, reszta 1..N bez dziur (pomijajac INTERCOM_CH); nieaktywna -> None."""
+    return _chan_map().get(cid)
 
 
 def cid_of(chan):
+    m = _chan_map()
+    for k, v in m.items():
+        if v == chan:
+            return k
     a = _active_ids()
-    if 1 <= chan <= len(a):
-        return a[chan - 1]
-    return chan if chan in a else None    # alias wsteczny: stare numery = id kamery (poza zakresem 1..N), np. 9 dla domofonu
+    return chan if chan in a else None    # alias wsteczny: stare numery = id kamery (poza zakresem), np. 9 dla starego domofonu
 
 
 _RE_CH = re.compile(r"^(/ISAPI/(?:ContentMgmt/(?:InputProxy|StreamingProxy)|Streaming|System/Video/inputs)/channels/)(\d+)(.*)$")

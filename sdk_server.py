@@ -95,10 +95,21 @@ def _cid(ch):
         return ch
 
 
+def _slots(cams):
+    """Lista wpisow kanalow SDK: indeks i <-> kanal i+1 (wg cams.chan_of, domofon ma staly kanal); puste miejsce = None."""
+    act = [c for c in cams.list_cams() if c.get("ip") and c.get("enabled", 1)]
+    ch = {c["id"]: cams.chan_of(c["id"]) for c in act}
+    top = max([v for v in ch.values() if v] or [0])
+    sl = [None] * top
+    for c in act:
+        if ch[c["id"]]: sl[ch[c["id"]] - 1] = c
+    return sl
+
+
 def n_ipchan():
     try:
         import cams
-        return min(len([c for c in cams.list_cams() if c.get("ip") and c.get("enabled", 1)]), IPCH_MAX)
+        return min(len(_slots(cams)), IPCH_MAX)
     except Exception:
         return 8
 
@@ -111,14 +122,14 @@ def ipara_for_cams():
     ST = 28 + 176 * 64   # poczatek bloku trybu strumienia: 64 x 256 B
     try:
         import cams
-        act = [c for c in cams.list_cams() if c.get("ip") and c.get("enabled", 1)][:IPCH_MAX]   # kanal SDK i+1 = i-ta aktywna kamera
+        act = _slots(cams)[:IPCH_MAX]   # kanal SDK i+1 = cams.chan_of (domofon ma staly kanal)
     except Exception:
         return bytes(b)
     tdev, tstr = bytes(IPPARA[28:28 + 176]), bytes(IPPARA[ST:ST + 256])
     last = 0
     for i in range(min(IPCH_MAX, 64)):
         o, so = 28 + 176 * i, ST + 256 * i
-        if i < len(act):
+        if i < len(act) and act[i]:
             last = i + 1
             if i >= 8:
                 b[o:o + 176] = tdev
