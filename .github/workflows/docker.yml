@@ -36,6 +36,7 @@ jobs:
           file: deploy/Dockerfile
           push: true
           build-args: |
-            NVR_BUILD=${{ github.ref_name }}
+            NVR_BUILD=${{ steps.meta.outputs.version }}
+            NVR_BUILT=${{ github.event.head_commit.timestamp }}
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
