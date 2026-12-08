@@ -81,6 +81,40 @@ def resources_json():
                        "cg": cg, "disk": {"total": du.total, "used": du.used, "free": du.free}})
 
 
+_RED = [
+    (re.compile(r"(?i)(\b[a-z][a-z0-9+.-]*://[^\s/:@]*):[^\s/@]+@"), r"\1:***@"),
+    (re.compile(r"(?i)((?:pass(?:word|wd)?|pwd|secret|token|auth(?:orization)?|cookie|session|api[_-]?key|private[_-]?key|p256dh|vapid)[\"']?\s*[:=]\s*[\"']?)(?:(?:Basic|Bearer|Digest)\s+)?[^\s\"',;&}]+"), r"\1***"),
+    (re.compile(r"(?i)\b((?:set-)?cookie|authorization)(\s*:\s*).*"), r"\1\2***"),
+    (re.compile(r"(?i)(response=\")[^\"]+"), r"\1***"),
+    (re.compile(r"-----BEGIN [A-Z ]*PRIVATE KEY-----.*?(?:-----END [A-Z ]*PRIVATE KEY-----|$)", re.S), "***PRIVATE KEY***"),
+]
+
+
+def redact(text):
+    for rx, rep in _RED:
+        text = rx.sub(rep, text)
+    return text
+
+
+def logs_export():
+    """Pelny, zanonimizowany (bez hasel/tokenow) pakiet diagnostyczny do zgloszenia na GitHub."""
+    try:
+        ab = json.loads(about_json())
+    except Exception:
+        ab = {}
+    hdr = ["CATvision diagnostic log", "build: %s (%s)" % (ab.get("build"), ab.get("built")),
+           "python: %s, ffmpeg: %s, kernel: %s, cpus: %s" % (ab.get("python"), ab.get("ffmpeg"), ab.get("kernel"), ab.get("cpus")),
+           "cameras: %s/%s" % (ab.get("cams"), ab.get("max_cams")), "exported: " + time.strftime("%Y-%m-%d %H:%M:%S %z"),
+           "passwords, tokens and cookies are masked; IP addresses are NOT - review before posting publicly", "-" * 60]
+    try:
+        for c in cams.list_cams():
+            hdr.append("cam %s: proto=%s addr=%s:%s user=%s" % (c.get("id"), c.get("proto"), c.get("ip"), c.get("port"), c.get("user")))
+    except Exception:
+        pass
+    hdr.append("-" * 60)
+    return redact("\n".join(hdr) + "\n" + logs_text(5000))
+
+
 def logs_text(n=500, svc="", q=""):
     try:
         with open(LOG_FILE, "rb") as f:
@@ -91,7 +125,7 @@ def logs_text(n=500, svc="", q=""):
         lines = [l for l in lines if l.startswith("[%s]" % svc)]
     if q:
         lines = [l for l in lines if q.lower() in l.lower()]
-    return "\n".join(lines[-n:])
+    return redact("\n".join(lines[-n:]))
 
 
 _FFV = []

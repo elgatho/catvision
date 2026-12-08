@@ -314,6 +314,11 @@ class H(BaseHTTPRequestHandler):
             return self._send(200, json.dumps({k: c.get(k) for k in ("id", "name", "ip", "port", "user", "rtsp_main", "rtsp_sub", "proto")} | {"has_password": bool(c.get("password"))}), "application/json")
         if u.path == "/poc/status":
             return self._send(200, poc_api.status_json(), "application/json")
+        if u.path == "/poc/logs/export":
+            body = poc_api.logs_export().encode("utf-8", "replace")
+            self.send_response(200); self.send_header("Content-Type", "text/plain; charset=utf-8")
+            self.send_header("Content-Disposition", 'attachment; filename="catvision-logs-%s.txt"' % time.strftime("%Y%m%d-%H%M%S"))
+            self.send_header("Content-Length", str(len(body))); self.end_headers(); self.wfile.write(body); return
         if u.path == "/poc/logs":
             q = parse_qs(u.query)
             try:

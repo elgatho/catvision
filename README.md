@@ -57,6 +57,15 @@ Ports: `8080` HTTP (UI, ISAPI), `8443` HTTPS, `7681/7682` WebSocket streaming, `
 | ![MQTT](docs/screenshots/06-mqtt.png) MQTT / Home Assistant | ![Users](docs/screenshots/07-users.png) Users |
 | ![SMTP](docs/screenshots/16-smtp.png) SMTP | ![Display](docs/screenshots/12-display.png) Display / OSD |
 
+## Reporting bugs and sending logs
+
+Does a camera not work, or something else misbehave? [Open an issue](https://github.com/elgatho/catvision/issues/new) and attach the logs – they are the fastest way for me to add support for other camera models.
+
+1. Open the panel → **System → Services → Logs** (reproduce the problem first so it ends up in the log).
+2. Click **Export logs** – you get `catvision-logs-<date>.txt`.
+3. The file masks passwords, tokens and cookies, but **IP addresses are kept** – open it and check before posting publicly.
+4. Open a [new issue](https://github.com/elgatho/catvision/issues/new), describe what happened (camera brand/model, firmware, RTSP/ONVIF/ISAPI) and drag the `.txt` file into the issue.
+
 ## Security
 
 See [SECURITY.md](SECURITY.md). Short version: run it on a trusted LAN, do not expose it to the internet.

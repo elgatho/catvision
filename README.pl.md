@@ -51,6 +51,15 @@ Porty: `8080` HTTP (UI, ISAPI), `8443` HTTPS, `7681/7682` WebSocket, `8000` SDK,
 
 Zobacz tabelę w [README.md](README.md#screenshots) oraz katalog `docs/screenshots/`.
 
+## Zgłaszanie błędów i przesyłanie logów
+
+Kamera nie działa albo coś zachowuje się źle? [Załóż issue](https://github.com/elgatho/catvision/issues/new) i dołącz logi – to najszybszy sposób, bym dodał obsługę innych modeli kamer.
+
+1. Otwórz panel → **System → Services → Logs** (najpierw odtwórz problem, żeby trafił do logu).
+2. Kliknij **Export logs** – pobierzesz plik `catvision-logs-<data>.txt`.
+3. Plik ma zamaskowane hasła, tokeny i cookies, ale **adresy IP zostają** – otwórz go i sprawdź przed publikacją.
+4. Załóż [nowe issue](https://github.com/elgatho/catvision/issues/new), opisz co się stało (marka/model kamery, firmware, RTSP/ONVIF/ISAPI) i przeciągnij plik `.txt` do zgłoszenia.
+
 ## Bezpieczeństwo
 
 Zobacz [SECURITY.md](SECURITY.md). Uruchamiaj w zaufanej sieci lokalnej i nie wystawiaj do internetu.

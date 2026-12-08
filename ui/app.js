@@ -192,7 +192,10 @@ function Services({me}) {
       <table class="tbl"><tr><th>Service</th><th>CPU</th><th>RSS</th><th>Procs</th><th>ffmpeg</th></tr>
       ${Object.entries(res.svc).map(([k, v]) => html`<tr><td>${k}</td><td>${v.cpu != null ? v.cpu : "–"}</td><td>${v.rss != null ? fmtBytes(v.rss) : "–"}</td><td>${v.procs != null ? v.procs : "–"}</td><td>${v.ffmpeg != null ? v.ffmpeg : "–"}</td></tr>`)}</table></div>`}
     ${sub === "Logs" && html`<div><div class="row"><select value=${svc} onChange=${e => setSvc(e.target.value)}><option value="">all services</option>${["aio", "relay", "api", "ws", "sdk", "recorder", "motion"].map(x => html`<option>${x}</option>`)}</select>
-      <input placeholder="filter" value=${q} onInput=${e => setQ(e.target.value)}/></div><pre class="log">${log}</pre></div>`}
+      <input placeholder="filter" value=${q} onInput=${e => setQ(e.target.value)}/>
+      <a href="/poc/logs/export"><button>Export logs</button></a></div>
+      <pre class="log">${log}</pre>
+      <div class="s">The export is a text file with passwords, tokens and cookies masked (IP addresses are kept - check before posting). Found a bug or have a camera that doesn't work? <a href="https://github.com/elgatho/catvision/issues/new" target="_blank" rel="noopener">Report an issue on GitHub</a> and attach the file.</div></div>`}
     ${sub === "Backup" && html`<${Backup}/>`}</div>`;
 }
 
