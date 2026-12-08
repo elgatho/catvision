@@ -26,7 +26,32 @@ def _src_args(n):
             ["-c:v", "libx264", "-preset", "ultrafast", "-tune", "zerolatency", "-profile:v", "baseline", "-pix_fmt", "yuv420p", "-g", "25", "-bf", "0"])
 
 
+def _isapi_picture(cam):
+    """Snapshot prosto z ISAPI kamery (bez zajmowania slotu RTSP - domofon ma ich malo). None gdy sie nie uda."""
+    import urllib.request
+    base = "http://%s" % cam["ip"]
+    pm = urllib.request.HTTPPasswordMgrWithDefaultRealm()
+    pm.add_password(None, base, cam.get("user") or "", cam.get("password") or "")
+    op = urllib.request.build_opener(urllib.request.HTTPDigestAuthHandler(pm), urllib.request.HTTPBasicAuthHandler(pm))
+    try:
+        with op.open(base + "/ISAPI/Streaming/channels/101/picture", timeout=8) as r:
+            d = r.read()
+        return d if d[:2] == b"\xff\xd8" else None
+    except Exception:
+        return None
+
+
 def snapshot(n):
+    cam = _cam(n // 100)
+    if cam:
+        try:
+            import intercom
+            if intercom.is_intercom(cam["id"]):
+                jpg = _isapi_picture(cam)
+                if jpg:
+                    return jpg
+        except Exception:
+            pass
     pre, _ = _src_args(n)
     p = subprocess.run([FFMPEG, "-loglevel", "error", *pre, "-frames:v", "1", "-f", "image2", "-c:v", "mjpeg", "-"], capture_output=True, timeout=20)
     return p.stdout or None
