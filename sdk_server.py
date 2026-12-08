@@ -182,6 +182,11 @@ def _load_stream():
     try:
         return open(os.path.join(d, "sdk_stream.bin"), "rb").read(), json.load(open(os.path.join(d, "sdk_stream.json")))
     except OSError:
+        pass
+    # publiczne repo/obraz: bez nagrania z NVR, wystarcza 64 B naglowka IMKH (live uzywa tylko STREAM[:64])
+    try:
+        return open(os.path.join(d, "sdk_stream_head.bin"), "rb").read(), []
+    except OSError:
         return b"", []
 STREAM, STREAM_T = _load_stream()
 
