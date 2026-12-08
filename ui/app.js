@@ -133,10 +133,10 @@ function Overview({me}) {
       </div>`)}
     </div>
     <h2><a href="#/system/Cameras" class="hl">Cameras ›</a></h2>
-    <table class="tbl"><thead><tr><th></th><th>ID</th><th>Name</th><th>IP</th><th>Protocol</th><th>Last event</th><th>Recordings</th><th title="Recorder ffmpeg restarts after a write stall (24 h / 1 h)">Rec. restarts 24 h</th></tr></thead><tbody>
+    <table class="tbl"><thead><tr><th></th><th>ID</th><th>Name</th><th>IP</th><th>Protocol</th><th>Model</th><th>Firmware</th><th>Last event</th><th>Recordings</th><th title="Recorder ffmpeg restarts after a write stall (24 h / 1 h)">Rec. restarts 24 h</th></tr></thead><tbody>
     ${st.cams.map(c => { const online = c.enabled && c.events_age != null && c.events_age < 90, blocked = au[c.id] && au[c.id].blocked, last = lastBy[c.id], sz = (sto && sto.cam_sizes || {})[c.id];
       return html`<tr key=${c.id}><td><span class=${"dot " + (!c.enabled ? "" : blocked ? "bad" : online ? "ok" : "warn")}></span></td><td>${c.id}</td><td>${c.name || "Camera " + c.id}</td>
-        <td>${c.ip ? html`<a href=${"http://" + c.ip + "/"} target="_blank" rel="noopener">${c.ip}</a>` : "–"}</td><td>${c.proto || "–"}</td>
+        <td>${c.ip ? html`<a href=${"http://" + c.ip + "/"} target="_blank" rel="noopener">${c.ip}</a>` : "–"}</td><td>${c.proto || "–"}</td><td>${c.model || "–"}</td><td>${c.firmware || "–"}</td>
         <td>${last ? evName(last[1]) + " · " + hhmm(last[2]) : "–"}</td><td>${sz != null ? fmtBytes(sz) : "–"}</td><td>${c.enabled ? (c.restarts || [0, 0])[0] + " (" + (c.restarts || [0, 0])[1] + " in last 1 h)" : "–"}</td></tr>`; })}
     </tbody></table>
   </div>`;

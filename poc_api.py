@@ -141,7 +141,8 @@ def status_json():
     except Exception: rr = {}
     for c_ in cams.list_cams():
         cl.append({"id": c_["id"], "name": c_.get("name"), "ip": c_.get("ip"), "enabled": bool(c_.get("enabled", 1)), "proto": c_.get("proto") or "ISAPI",
-                   "restarts": (rr.get(c_["id"]) or [0, 0]), "events_age": (now - hb[c_["id"]]) if c_["id"] in hb else None, "rec_age": (now - rec[c_["id"]]) if rec.get(c_["id"]) else None, "funcs": (caps.get(str(c_["id"])) or {}).get("f", [])})
+                   "restarts": (rr.get(c_["id"]) or [0, 0]), "events_age": (now - hb[c_["id"]]) if c_["id"] in hb else None, "rec_age": (now - rec[c_["id"]]) if rec.get(c_["id"]) else None, "funcs": (caps.get(str(c_["id"])) or {}).get("f", []),
+                   "model": cams.device_info(c_).get("model", ""), "firmware": cams.device_info(c_).get("firmware", "")})
     up = 0
     try:
         up = float(open("/proc/uptime").read().split()[0]) - int(open("/proc/1/stat").read().rsplit(")", 1)[1].split()[19]) / os.sysconf("SC_CLK_TCK")

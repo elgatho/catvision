@@ -173,6 +173,37 @@ def _device_name(ip, user, password):
     return m.group(1).strip() if m else ""
 
 
+_DEVINFO = {}   # id -> (czas, {"model":..,"firmware":..}); odswiezane w tle, zeby /poc/status nie czekal na kamery
+_DEVINFO_BUSY = set()
+
+
+def _fetch_devinfo(cid, ip, user, password):
+    import urllib.request, time
+    try:
+        pm = urllib.request.HTTPPasswordMgrWithDefaultRealm()
+        pm.add_password(None, f"http://{ip}/", user, password)
+        op = urllib.request.build_opener(urllib.request.HTTPDigestAuthHandler(pm), urllib.request.HTTPBasicAuthHandler(pm))
+        x = op.open(f"http://{ip}/ISAPI/System/deviceInfo", timeout=4).read().decode(errors="replace")
+        g = lambda t: (re.search(r"<%s>([^<]*)</%s>" % (t, t), x) or [None, ""])[1].strip()
+        fw = g("firmwareVersion") + (" " + g("firmwareReleasedDate") if g("firmwareReleasedDate") else "")
+        _DEVINFO[cid] = (time.time(), {"model": g("model"), "firmware": fw.strip()})
+    except Exception:
+        _DEVINFO[cid] = (time.time() - 3000, _DEVINFO.get(cid, (0, {}))[1])   # ponowna proba za ~10 min
+    finally:
+        _DEVINFO_BUSY.discard(cid)
+
+
+def device_info(d):
+    """Model + firmware kamery (z cache; pierwsze wywolanie odpala pobranie w tle)."""
+    import time, threading
+    cid = d["id"]
+    ts, info = _DEVINFO.get(cid, (0, {}))
+    if d.get("ip") and d.get("user") and time.time() - ts > 3600 and cid not in _DEVINFO_BUSY:
+        _DEVINFO_BUSY.add(cid)
+        threading.Thread(target=_fetch_devinfo, args=(cid, d["ip"], d["user"], d.get("password") or ""), daemon=True).start()
+    return info
+
+
 def _resolve(d):
     """Domyslna nazwa 'Camera N' -> nazwa pobrana z kamery (zapisywana w bazie)."""
     import time
