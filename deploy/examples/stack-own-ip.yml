@@ -1,0 +1,29 @@
+# Example: run CATvision on its own LAN address (macvlan/ipvlan network created beforehand),
+# e.g. as a Dockhand / Portainer stack. Ports listen directly on the container address, no mapping.
+# Replace every value in <...>.
+services:
+  nvr:
+    image: ghcr.io/elgatho/catvision:${NVR_VERSION:-latest}   # pin a version tag in production
+    restart: unless-stopped
+    environment:
+      TZ: <Area/City>
+      DEVICE_TZ: <Area/City>
+      # NVR_USER / NVR_PASSWORD only seed the admin account on first start;
+      # leave them out to create it in the panel instead.
+      MQTT_HOST: <broker address>      # optional, can also be set in the panel
+      TLS_SAN: <container address>     # name/IP put into the self-signed certificate
+      HTTP_PORT: "80"
+      HTTPS_PORT: "443"
+    volumes:
+      - ${DATA_DIR:-./data}:/data
+      # every directory under /disks is a separate recording disk (System > Storage)
+      - <host path>:/disks/disk1
+    networks:
+      lan:
+        ipv4_address: <container address>
+    dns: [<dns server>]
+
+networks:
+  lan:
+    external: true
+    name: <your macvlan network>

@@ -158,7 +158,6 @@ def _auth_xml(path):
 
 
 class H(BaseHTTPRequestHandler):
-    webs = "."
 
     def _send(self, code, body, ctype="application/xml; charset=UTF-8", extra=None):
         b = body.encode() if isinstance(body, str) else body
@@ -184,7 +183,8 @@ class H(BaseHTTPRequestHandler):
             return True
         ck = self.headers.get("Cookie") or ""
         self._level = auth.ADMIN
-        if self.client_address[0] == "127.0.0.1" or "WebSession=" in ck:
+        ws = re.search(r"(?:^|;\s*)WebSession=([^;\s]+)", ck)
+        if self.client_address[0] == "127.0.0.1" or (ws and ws.group(1) in isapi_common.State.sessions):   # sid wydany przez sessionLogin
             return True
         un = uiauth.valid(ck)
         if un:
