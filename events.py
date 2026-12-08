@@ -16,6 +16,8 @@ def push_alert(cam, etype, state="active"):
     """POST EventNotificationAlert do hosta ustawionego przez HA (Event/notification/httpHosts)."""
     import urllib.request
     h = isapi_common.HTTP_HOST
+    if not h.get("ipAddress"):
+        return   # push wylaczony (brak ALERT_HOST / httpHosts)
     url = f"http://{h['ipAddress']}:{h['portNo']}{h['url']}"
     xml = ('<?xml version="1.0" encoding="UTF-8"?>\n<EventNotificationAlert version="2.0" xmlns="http://www.isapi.org/ver20/XMLSchema">'
            f'<ipAddress>192.0.2.10</ipAddress><portNo>8080</portNo><protocolType>HTTP</protocolType>'

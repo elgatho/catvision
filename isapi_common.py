@@ -48,7 +48,8 @@ def _x(tag, inner=""):
     return f'<?xml version="1.0" encoding="UTF-8"?>\n<{tag} {NS}>{inner}</{tag}>'
 
 
-HTTP_HOST = {"url": "/api/hikvision", "ipAddress": "192.0.2.57", "portNo": "80"}
+# push alertow do HA: domyslnie WYLACZONY; adres z ALERT_HOST albo z PUT /ISAPI/Event/notification/httpHosts
+HTTP_HOST = {"url": "/api/hikvision", "ipAddress": os.environ.get("ALERT_HOST", ""), "portNo": os.environ.get("ALERT_PORT", "80")}
 
 
 def _host_xml(lst):
