@@ -299,6 +299,14 @@ class H(BaseHTTPRequestHandler):
             return self._send(200, json.dumps({"users": auth.public()}), "application/json")
         if u.path == "/poc/resources":
             return self._send(200, poc_api.resources_json(), "application/json")
+        m = re.fullmatch(r"/poc/camera/(\d+)", u.path)
+        if m:   # dane kamery do edycji (bez hasla)
+            if self._level != auth.ADMIN:
+                return self._send(403, json.dumps({"error": "forbidden"}), "application/json")
+            c = cams.get_cam(int(m.group(1)))
+            if not c:
+                return self._send(404, json.dumps({"error": "no such camera"}), "application/json")
+            return self._send(200, json.dumps({k: c.get(k) for k in ("id", "name", "ip", "port", "user", "rtsp_main", "rtsp_sub", "proto")} | {"has_password": bool(c.get("password"))}), "application/json")
         if u.path == "/poc/status":
             return self._send(200, poc_api.status_json(), "application/json")
         if u.path == "/poc/logs":
@@ -684,6 +692,25 @@ class H(BaseHTTPRequestHandler):
                 return self._send(404, "no such camera", "text/plain")
             print("camera %s renamed" % m.group(1), flush=True)
             return self._send(200, json.dumps({"id": int(m.group(1)), "name": nm}), "application/json")
+        m = re.match(r"^/poc/camera/(\d+)/edit$", u.path)
+        if m:   # edycja danych kamery (tylko admin); puste haslo = bez zmiany
+            if self._level != auth.ADMIN:
+                return self._send(403, json.dumps({"error": "forbidden"}), "application/json")
+            cid = int(m.group(1)); old = cams.get_cam(cid)
+            if not old:
+                return self._send(404, json.dumps({"error": "no such camera"}), "application/json")
+            try:
+                j = json.loads(body or "{}"); g = lambda k, d="": str(j.get(k, d) if j.get(k) is not None else d).strip()
+                nm, ip, port = g("name")[:64], g("ip", old.get("ip") or ""), int(g("port", old.get("port") or 554) or 554)
+            except (ValueError, TypeError):
+                return self._send(400, json.dumps({"error": "bad request"}), "application/json")
+            if not nm or not ip or not 0 < port < 65536:
+                return self._send(400, json.dumps({"error": "name, address and a valid port are required"}), "application/json")
+            cams.add_cam(nm, ip, port, g("user", old.get("user") or ""), str(j.get("password") or ""), g("rtsp_main", old.get("rtsp_main") or ""),
+                         g("rtsp_sub", old.get("rtsp_sub") or ""), cid=cid, proto=old.get("proto") or "")
+            __import__("threading").Thread(target=camproxy.cap_probe, args=(cid,), daemon=True).start()
+            print("camera %d edited" % cid, flush=True)
+            return self._send(200, json.dumps({"id": cid}), "application/json")
         m = re.match(r"^/poc/camera/(\d+)/enabled$", u.path)
         if m:   # Activate / Deactivate kamery (tymczasowe wylaczenie)
             on = body.strip().lower() in ("1", "true", "on")
@@ -746,6 +773,15 @@ class H(BaseHTTPRequestHandler):
             if not auth.delete_viewer(unquote(m.group(1))):
                 return self._send(404, json.dumps({"error": "no such viewer"}), "application/json")
             return self._send(200, json.dumps({"users": auth.public()}), "application/json")
+        m = re.fullmatch(r"/poc/camera/(\d+)", u.path)
+        if m:   # usuniecie kamery + nagran i danych (tylko admin)
+            if self._level != auth.ADMIN:
+                return self._send(403, json.dumps({"error": "forbidden"}), "application/json")
+            import camdata
+            if not camdata.purge(int(m.group(1))):
+                return self._send(404, json.dumps({"error": "no such camera"}), "application/json")
+            print("camera %s deleted with data" % m.group(1), flush=True)
+            return self._send(200, json.dumps({"deleted": int(m.group(1))}), "application/json")
         m = isapi_common.RE_PROXY.match(u.path)
         if m:
             try:

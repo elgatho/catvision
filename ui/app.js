@@ -154,17 +154,18 @@ function CamList({me}) {
   const lastBy = {};
   for (const e of st.events || []) if (e[0] && !(e[0] in lastBy)) lastBy[e[0]] = e;
   const toggle = async c => { try { await api("/poc/camera/" + c.id + "/enabled", {method: "POST", body: c.enabled ? "0" : "1"}); setTimeout(() => location.reload(), 300); } catch (e) { alert(e.message); } };
-  const rename = async c => { const n = prompt("Camera name", c.name || ""); if (!n || !n.trim()) return; try { await api("/poc/camera/" + c.id + "/name", {method: "POST", body: JSON.stringify({name: n.trim()})}); setTimeout(() => location.reload(), 300); } catch (e) { alert(e.message); } };
+  const [edit, setEdit] = useState(null);
   return html`<div><h2>Cameras</h2>
     <table class="tbl"><thead><tr><th></th><th>#</th><th>Name</th><th>IP</th><th>Protocol</th><th>State</th><th>Functions</th><th>Last event</th>${adm && html`<th></th>`}</tr></thead><tbody>
     ${st.cams.map(c => { const online = c.enabled && c.events_age != null && c.events_age < 90, blocked = au[c.id] && au[c.id].blocked, last = lastBy[c.id];
-      return html`<tr key=${c.id}><td><span class=${"dot " + (!c.enabled ? "" : blocked ? "bad" : online ? "ok" : "warn")}></span></td><td>${c.id}</td><td>${c.name || "Camera " + c.id}${adm && html` <a title="Rename" style="cursor:pointer" onClick=${() => rename(c)}>✎</a>`}</td><td>${c.ip || "–"}</td><td>${c.proto || "–"}</td>
+      return html`<tr key=${c.id}><td><span class=${"dot " + (!c.enabled ? "" : blocked ? "bad" : online ? "ok" : "warn")}></span></td><td>${c.id}</td><td>${c.name || "Camera " + c.id}${adm && html` <a title="Edit camera" style="cursor:pointer" onClick=${() => setEdit(c.id)}>✎</a>`}</td><td>${c.ip || "–"}</td><td>${c.proto || "–"}</td>
         <td>${!c.enabled ? html`<span class="pill">Deactivated</span>` : blocked ? html`<span class="pill bad">Auth failed</span>` : online ? html`<span class="pill ok">Online</span>` : html`<span class="pill warn">No events stream</span>`}${c.enabled && c.rec_age != null && c.rec_age < 120 && html`<span class="pill">Recording</span>`}</td>
         <td class="fi">${(c.funcs || []).filter(f => FUNC_ICONS[f]).map(f => html`<span key=${f} title=${FUNC_ICONS[f][1]}>${FUNC_ICONS[f][0]}</span>`)}</td>
         <td>${last ? evName(last[1]) + ", " + ago(Date.now() / 1000 - last[2]) : "–"}</td>
         ${adm && html`<td><button onClick=${() => toggle(c)}>${c.enabled ? "Deactivate" : "Activate"}</button></td>`}</tr>`; })}
     </tbody></table>
     ${adm && html`<div style="margin-top:10px"><button class="plus" title="Add camera" onClick=${() => setPop(true)}>＋</button></div>`}
+    ${edit != null && html`<div class="modal" onClick=${e => e.target === e.currentTarget && setEdit(null)}><div class="mbox"><button class="x" onClick=${() => setEdit(null)}>✕</button><${EditCamera} id=${edit} onDone=${() => location.reload()}/></div></div>`}
     ${pop && html`<div class="modal" onClick=${e => e.target === e.currentTarget && setPop(false)}><div class="mbox"><button class="x" onClick=${() => setPop(false)}>✕</button><${AddCamera}/></div></div>`}
   </div>`;
 }
@@ -524,11 +525,42 @@ function AddIsapi() {
   </div>`;
 }
 
+function EditCamera({id, onDone}) {
+  const [f, setF] = useState(null), [msg, setMsg] = useState(""), [busy, setBusy] = useState(false), [hasPw, setHasPw] = useState(false);
+  useEffect(() => { api("/poc/camera/" + id).then(x => { setHasPw(x.has_password); setF({name: x.name || "", ip: x.ip || "", port: String(x.port || 554), user: x.user || "", password: "", rtsp_main: x.rtsp_main || "", rtsp_sub: x.rtsp_sub || "", proto: x.proto || ""}); }).catch(e => setMsg("Failed: " + (e.message || e))); }, [id]);
+  if (!f) return html`<div class="soon">${msg || "Loading…"}</div>`;
+  const set = k => e => setF({...f, [k]: e.target.value});
+  const save = async () => { setBusy(true); setMsg(""); try { await api("/poc/camera/" + id + "/edit", {method: "POST", body: JSON.stringify(f)}); onDone(); } catch (e) { setMsg("Failed: " + (e.message || e)); setBusy(false); } };
+  const del = async () => {
+    if (!confirm("Delete camera \"" + f.name + "\"?\n\nAll its recordings, snapshots and events will be permanently removed. This cannot be undone.")) return;
+    setBusy(true); setMsg("");
+    try { await api("/poc/camera/" + id, {method: "DELETE"}); onDone(); } catch (e) { setMsg("Failed: " + (e.message || e)); setBusy(false); }
+  };
+  const custom = (f.proto || "").startsWith("CUSTOM:") || f.rtsp_main || f.rtsp_sub;
+  return html`<div>
+    <h2>Edit camera #${id}</h2>
+    <div class="card">
+      <label>Name<input value=${f.name} onInput=${set("name")}/></label>
+      <label>IP address<input value=${f.ip} onInput=${set("ip")}/></label>
+      <label>Port<input value=${f.port} onInput=${set("port")}/></label>
+      <label>User<input value=${f.user} onInput=${set("user")}/></label>
+      <label>Password<input type="password" placeholder=${hasPw ? "unchanged" : ""} value=${f.password} onInput=${set("password")}/></label>
+      ${custom && html`<label>RTSP main stream<input value=${f.rtsp_main} onInput=${set("rtsp_main")}/></label><label>RTSP sub stream<input value=${f.rtsp_sub} onInput=${set("rtsp_sub")}/></label>`}
+      <div style="margin-top:10px;display:flex;gap:8px;align-items:center">
+        <button disabled=${busy} onClick=${save}>Save</button>
+        <span style="flex:1"></span>
+        <button class="danger" disabled=${busy} onClick=${del}>Delete camera…</button>
+      </div>
+      ${msg && html`<div class="s" style="color:#d33;margin-top:6px">${msg}</div>`}
+    </div>
+  </div>`;
+}
+
 function AddCamera() {
   const [t, setT] = useState("isapi");
   return html`<div>
     <h2>Add camera</h2>
-    <div class="evtabs"><a class=${t === "isapi" ? "on" : ""} onClick=${() => setT("isapi")}>ISAPI (Hikvision)</a><a class=${t === "onvif" ? "on" : ""} onClick=${() => setT("onvif")}>ONVIF</a></div>
+    <div class="evtabs"><a class=${t === "isapi" ? "on" : ""} onClick=${() => setT("isapi")}>ISAPI (Hikvision/Annke)</a><a class=${t === "onvif" ? "on" : ""} onClick=${() => setT("onvif")}>ONVIF</a></div>
     ${t === "isapi" ? html`<${AddIsapi}/>` : html`<${AddOnvif}/>`}
   </div>`;
 }

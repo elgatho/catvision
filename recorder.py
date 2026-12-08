@@ -194,6 +194,7 @@ def main():
     root = os.path.abspath(a.dir); os.makedirs(root, exist_ok=True)
     procs, segs, stop = {}, {}, threading.Event()
     signal.signal(signal.SIGTERM, lambda *_: stop.set()); signal.signal(signal.SIGINT, lambda *_: stop.set())
+    urls = {}   # (cam,stream) -> adres RTSP z jakim wystartowal ffmpeg (edycja kamery = restart)
     prog = {}   # (cam,stream) -> (rozmiar, czas ostatniego przyrostu)
     last_mo = 0.0; last_idx = 0.0; last_ret = 0; last_enf = 0; last_cap = 0; paused = set(); where = {}
     while not stop.is_set():
@@ -219,7 +220,7 @@ def main():
                     want[(c["id"], sm)] = (c, dk)
                     segof[(c["id"], sm)] = SEG_EVENT if md != "CMR" else a.seg   # tryb zdarzeniowy: krotkie segmenty (dokladniejsze pre/post)
         for cid, p in list(procs.items()):
-            if cid not in want or p.poll() is not None or where.get(cid) != want[cid][1]["path"] or segs.get(cid) != segof.get(cid):   # zmiana dysku = restart ffmpeg
+            if cid not in want or p.poll() is not None or where.get(cid) != want[cid][1]["path"] or segs.get(cid) != segof.get(cid) or urls.get(cid) != rtsp_url(want[cid][0], cid[1]):   # zmiana dysku = restart ffmpeg
                 if p.poll() is None: p.terminate()
                 del procs[cid]; print("recorder: stop/restart cam", cid, flush=True)
         now = time.time()
@@ -245,7 +246,7 @@ def main():
                 except Exception: pass
         for cid, (c, dk) in want.items():
             if cid not in procs:
-                procs[cid] = start_ff(c, dk["path"], segof[cid], cid[1]); where[cid] = dk["path"]; segs[cid] = segof[cid]
+                procs[cid] = start_ff(c, dk["path"], segof[cid], cid[1]); where[cid] = dk["path"]; segs[cid] = segof[cid]; urls[cid] = rtsp_url(c, cid[1])
                 print("recorder: start cam", cid, "->", dk["name"], flush=True)
         if len(paused) < len(storage.disks()) and time.time() - last_cap > 1:
             last_cap = time.time(); capture_pass(root)
