@@ -293,6 +293,11 @@ class H(BaseHTTPRequestHandler):
             import backup
             fn, data = backup.export(parse_qs(u.query).get("events") == ["1"], os.environ.get("NVR_BUILD", "dev"))
             return self._send(200, data, "application/gzip", {"Content-Disposition": 'attachment; filename="%s"' % fn})
+        if u.path == "/poc/ntp":
+            if self._level != auth.ADMIN:
+                return self._send(403, json.dumps({"error": "forbidden"}), "application/json")
+            import ntpd
+            return self._send(200, json.dumps(ntpd.status()), "application/json")
         if u.path == "/poc/users":
             if self._level != auth.ADMIN:
                 return self._send(403, json.dumps({"error": "forbidden"}), "application/json")
@@ -491,6 +496,21 @@ class H(BaseHTTPRequestHandler):
                 import traceback; traceback.print_exc()
                 return self._send(500, json.dumps({"error": "%s: %s" % (type(ex).__name__, ex)}), "application/json")
             return self._send(200, json.dumps(dict(mqttha.get_config(), ok=True)), "application/json")
+        if u.path in ("/poc/ntp", "/poc/ntp/apply"):   # serwer NTP w NVR + wymuszenie serwera NTP w kamerach
+            if self._level != auth.ADMIN:
+                return self._send(403, json.dumps({"error": "forbidden"}), "application/json")
+            import ntpd
+            try:
+                if u.path.endswith("/apply"):
+                    ntpd.apply_all()
+                else:
+                    j = json.loads(self.rfile.read(n) or b"{}")
+                    cfg = ntpd.set_config(j)
+                    if cfg["enabled"] and cfg["auto_cams"] and j.get("apply"):
+                        ntpd.apply_all()
+            except (ValueError, TypeError) as ex:
+                return self._send(400, json.dumps({"error": str(ex)}), "application/json")
+            return self._send(200, json.dumps(ntpd.status()), "application/json")
         if u.path == "/poc/tls":
             if self._level != auth.ADMIN:
                 return self._send(403, json.dumps({"error": "forbidden"}), "application/json")

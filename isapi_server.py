@@ -36,6 +36,7 @@ if __name__ == "__main__":
     threading.Thread(target=events.alert_pusher, daemon=True).start()
     threading.Thread(target=events.cam_stream_manager, daemon=True).start()
     import intercom; intercom.start()
+    import ntpd; ntpd.start()
     threading.Thread(target=events.faces_loop, daemon=True).start()
     threading.Thread(target=events.state_loop, daemon=True).start()
     import rtsp; threading.Thread(target=events.image_loop, args=(rtsp.snapshot,), daemon=True).start()

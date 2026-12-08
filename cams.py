@@ -360,6 +360,11 @@ def add_cam(name, ip="", port=554, user="", password="", rtsp_main="", rtsp_sub=
                   (cid, name, ip, port, user, password, rtsp_main, rtsp_sub, proto, en))
     if old is None or (old[0], old[1]) != (user, password):
         auth_ok(cid)   # zmiana danych logowania -> zdejmij blokade
+    if old is None and ip:
+        try:
+            import ntpd; ntpd.on_new_cam(cid)   # nowa kamera: serwer NTP = NVR (gdy wlaczone w ustawieniach)
+        except Exception as e:
+            print("ntp hook", e, flush=True)
     return cid
 
 
