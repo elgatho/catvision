@@ -2,8 +2,8 @@
 
 Recommended: a Debian VM (or an LXC with `nesting=1,keyctl=1`) with Docker.
 Resources: 2 vCPU / 2 GB RAM, plus disk for recordings (roughly 0.8 GB per day per camera for continuous
-recording, much less in motion-only mode). Transcoding HEVC to H.264 for live view and playback costs about one
-CPU core per open window, so give 4 vCPU if several people watch at once.
+recording, much less in motion-only mode). Native web playback can pass H.264/H.265 through without
+decode/encode cost; unsupported browser codecs may still require CPU transcoding. Give 4 vCPU if several people watch at once.
 
 ## Steps
 1. Install Docker: `apt install docker.io docker-compose-plugin`.

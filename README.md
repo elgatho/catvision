@@ -10,7 +10,7 @@ A self-hosted, lightweight **network video recorder (NVR) written in Python** th
 
 ## Features
 
-- **Live view** – grid 1/4/9/16, camera selection and layout saved per browser, full-screen main stream, JPEG snapshots, low-latency WebSocket streaming (H.264/H.265 → browser).
+- **Live view** – grid 1/4/9/16, camera selection and layout saved per browser, full-screen main stream, JPEG snapshots, low-latency WebSocket streaming with native H.264/H.265 passthrough where supported.
 - **Recording & playback** – continuous or motion-only recording, segmented files, timeline playback with seeking, per-camera and per-disk retention.
 - **Multiple disks** – every folder under `/disks/<name>` is a separate recording disk; quota, minimum free space, overwrite-oldest, per-camera disk assignment, "continuous retention" (keep everything for N hours, then only event segments).
 - **Events** – motion detection, camera alarm streams, event log, last-event snapshots, e-mail notifications (SMTP), schedules and holidays.
@@ -43,7 +43,7 @@ Open `http://<host>:8080/ui/`. On first start CATvision asks you to **create the
 
 Then add cameras under *Camera management* (RTSP main/sub stream URLs, ONVIF or ISAPI protocol), and set up the rest in the panel. Recordings are stored in the `./data` volume, extra recording disks can be mounted as `/disks/<name>`.
 
-Optional environment variables (see `deploy/docker-compose.yml`): `TZ`, `NVR_USER`/`NVR_PASSWORD` (one-time headless seeding of the first account only), `REC_SEG`, `KEEP_DAYS`, `MOTION_ONLY`.
+Optional environment variables (see `deploy/docker-compose.yml`): `TZ`, `NVR_USER`/`NVR_PASSWORD` (one-time headless seeding of the first account only), `REC_SEG`, `KEEP_DAYS`, `MOTION_ONLY`. `SDK_H264_TRANSCODE=1` enables H.264-to-HEVC fallback for SDK clients that do not accept native H.264.
 
 Ports: `8080` HTTP (UI, ISAPI), `8443` HTTPS, `7681/7682` WebSocket streaming, `8000` SDK, `5060/udp` SIP.
 
