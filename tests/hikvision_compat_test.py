@@ -34,6 +34,16 @@ def test_video_input_list_exposes_active_cameras_as_channels():
             cams.DB = old_db
 
 
+def test_device_info_uses_stable_pyhik_device_id():
+    def device_id():
+        root = ET.fromstring(isapi_common.STATIC["/ISAPI/System/deviceInfo"]())
+        return next(child.text for child in root if child.tag.rsplit("}", 1)[-1] == "deviceID")
+
+    first = device_id()
+    assert first == device_id()
+    assert len(first) > 10
+
+
 if __name__ == "__main__":
     tests = [(name, value) for name, value in globals().items()
              if name.startswith("test_") and callable(value)]
