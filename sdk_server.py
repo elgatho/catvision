@@ -219,7 +219,10 @@ def live_view(c, addr, f):
     def send_live():
         import sdk_live
         try:
+            codec = sdk_live.source_codec(cam, sub)
+            sdk_codec = "h265" if codec == "h264" and sdk_live.H264_TRANSCODE else codec
             hk = bytearray(STREAM[:64])
+            hk[30:32] = sdk_live.sdk_video_codec_field(sdk_codec)
             if os.environ.get("SDK_AUDIO", "1") != "0":
                 hk[32:34] = int(os.environ.get("SDK_AUDIO_FMT", "0x7110"), 16).to_bytes(2, "little")
             c.sendall(bytes(hk)); n = 0
@@ -239,7 +242,15 @@ def live_view(c, addr, f):
             except OSError: return
             pos += n
         log(addr, "0x30000 koniec nagrania (%dB)" % pos)
-    log(addr, "0x30000 kanal=%s strumien=%s -> %s" % (f[32:36].hex(), "SD(sub)" if sub else "HD(main)", ("ZYWY z kamery %s" % cam["name"]) if cam else "nagranie %dB" % len(STREAM)))
+    codec = "unknown"
+    if cam:
+        try:
+            import sdk_live
+            codec = sdk_live.source_codec(cam, sub)
+            if codec == "h264" and sdk_live.H264_TRANSCODE: codec = "h265 (transcoded)"
+        except Exception as e:
+            log(addr, "0x30000 codec probe error: %r" % e)
+    log(addr, "0x30000 kanal=%s strumien=%s codec=%s -> %s" % (f[32:36].hex(), "SD(sub)" if sub else "HD(main)", codec, ("ZYWY z kamery %s" % cam["name"]) if cam else "nagranie %dB" % len(STREAM)))
     th = threading.Thread(target=send, daemon=True); th.start()
     c.settimeout(120)
     try:
@@ -340,7 +351,8 @@ def playback(c, addr, f):
             p = subprocess.Popen([os.environ.get("FFMPEG", "ffmpeg"), "-loglevel", "error", "-readrate", os.environ.get("SDK_PB_RATE", "2"), "-readrate_initial_burst", "10",
                                   "-f", "concat", "-safe", "0", "-i", lst.name, "-t", str(max(1, t1 - t0 + 1)), "-an"]
                                  + (["-c:v", "libx265", "-preset", "ultrafast", "-pix_fmt", "yuv420p", "-x265-params", "bframes=0:open-gop=0:repeat-headers=1:log-level=error"] if h264 else ["-c:v", "copy"])
-                                 + ["-f", "hevc", "-"], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+                                 + ["-f", "hevc", "-"],
+                                 stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
             proc[0] = p
             c.sendall(PB_HEAD); n = 0
             buf = bytearray(); pts = [(t0 * 90000 - 931439196) % (1 << 33)]   # PTS = czas bezwzgledny (wzorzec z rejestratora)

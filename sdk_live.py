@@ -1,5 +1,4 @@
-"""Zywy podglad dla portu 8000 (0x30000): H.265 z kamery (ffmpeg -c copy) -> pakiety jak w strumieniu IMKH
-(ramka '03 00 LL LL' + naglowek RTP + payload H.265, SSRC 55667788, padding do 4 B)."""
+"""Live port-8000 IMKH packetization for native H.264/H.265; SDK_H264_TRANSCODE enables HEVC fallback."""
 import os, sys, json, struct, subprocess, time, threading
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from urllib.parse import quote
@@ -33,8 +32,8 @@ def nals(read):
 
 
 class Packer:
-    def __init__(self):
-        self.seq = 0x1000; self.ts0 = None
+    def __init__(self, codec="h265"):
+        self.seq = 0x1000; self.ts0 = None; self.codec = codec
 
     def _pkt(self, ts, marker, payload):
         pad = (-(4 + 12 + len(payload))) % 4
@@ -63,6 +62,22 @@ class Packer:
         room = MAXPKT - 4 - 12 - 4
         if len(n) <= room:
             return [self._pkt(ts, last, n)]
+        if self.codec == "h264":
+            t = n[0] & 0x3f
+            hdr = bytes([n[0] & 0xe0 | 28])
+            body = n[1:]
+            out = []
+            pos = 0
+            step = room - 2
+            first = True
+            while pos < len(body):
+                ch = body[pos:pos + step]
+                pos += len(ch)
+                end = pos >= len(body)
+                fu = t | (0x80 if first else 0) | (0x40 if end else 0)
+                out.append(self._pkt(ts, last and end, hdr + bytes([fu]) + ch))
+                first = False
+            return out
         t = (n[0] >> 1) & 0x3f; ind = bytes([(n[0] & 0x81) | (49 << 1), n[1]])
         out = []; body = n[2:]; pos = 0; first = True
         step = room - 3
@@ -119,28 +134,55 @@ def source(cam, stop):
         yield from pkts
 
 
-_H264 = set()     # id kamer z H.264 (po pierwszym wykryciu): od razu transkodujemy do H.265
+H264_TRANSCODE = os.environ.get("SDK_H264_TRANSCODE", "0") == "1"
+_CODECS = {}
 
 
-def _video(cam, url, stop):
-    """(pts, es) H.265 z relaya; kamera H.264 -> ffmpeg libx265 (klient SDK/IMKH obsluguje tylko H.265)."""
+def sdk_video_codec_field(codec):
+    """Return the little-endian codec id used in the SDK IMKH header."""
+    return {"h264": b"\x01\x00", "h265": b"\x05\x00"}[codec]
+
+
+def source_codec(cam, sub=True):
+    """Detect the relay stream codec so the SDK header and video payload agree."""
+    n = cam["id"] * 100 + (2 if sub else 1)
+    url = "%s/s/%d" % (os.environ.get("RELAY", "").rstrip("/"), n)
+    cached = _CODECS.get(url)
+    if cached and time.monotonic() - cached[0] < 300:
+        return cached[1]
+    p = subprocess.run([os.environ.get("FFPROBE", "ffprobe"), "-v", "error", "-probesize", "200000",
+                        "-analyzeduration", "1000000", url, "-select_streams", "v:0",
+                        "-show_entries", "stream=codec_name", "-of", "json"],
+                       capture_output=True, text=True, timeout=20)
+    if p.returncode:
+        raise RuntimeError("sdk_live ffprobe failed for camera %s: %s" % (cam["id"], p.stderr.strip()))
+    streams = json.loads(p.stdout).get("streams", [])
+    name = streams[0].get("codec_name", "").lower() if streams else ""
+    codec = "h264" if name == "h264" else "h265" if name in ("hevc", "h265") else None
+    if codec is None:
+        raise RuntimeError("sdk_live unsupported codec for camera %s: %s" % (cam["id"], name or "unknown"))
+    _CODECS[url] = (time.monotonic(), codec)
+    return codec
+
+
+def _video(cam, url, stop, codec):
+    """Yield source codec access units, optionally transcoding H.264 for older SDK clients."""
     import tsrtp
-    if url not in _H264:
+    if codec == "h264" and H264_TRANSCODE:
+        print("sdk_live: kamera %s nadaje H.264 - transkoduje do H.265 dla Hikvision SDK" % cam["id"], flush=True)
+        p = subprocess.Popen([os.environ.get("FFMPEG", "ffmpeg"), "-loglevel", "error", "-f", "mpegts", "-i", url, "-an",
+                              "-c:v", "libx265", "-preset", "ultrafast", "-tune", "zerolatency", "-pix_fmt", "yuv420p",
+                              "-x265-params", "bframes=0:open-gop=0:no-info=1:keyint=40:min-keyint=40:repeat-headers=1:log-level=error",
+                              "-f", "mpegts", "-"], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
         try:
-            yield from tsrtp.video_aus(url, stop.is_set)
-            return
-        except tsrtp.H264Source:
-            _H264.add(url)
-            print("sdk_live: kamera %s nadaje H.264 - transkoduje do H.265 (libx265) dla klienta SDK" % cam["id"], flush=True)
-    p = subprocess.Popen([os.environ.get("FFMPEG", "ffmpeg"), "-loglevel", "error", "-f", "mpegts", "-i", url, "-an",
-                          "-c:v", "libx265", "-preset", "ultrafast", "-tune", "zerolatency", "-pix_fmt", "yuv420p",
-                          "-x265-params", "bframes=0:open-gop=0:no-info=1:keyint=40:min-keyint=40:repeat-headers=1:log-level=error",
-                          "-f", "mpegts", "-"], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
-    try:
-        yield from tsrtp.video_aus(url, stop.is_set, opener=lambda: p.stdout)
-    finally:
-        try: p.kill()
-        except OSError: pass
+            for pts, es in tsrtp.video_aus(url, stop.is_set, opener=lambda: p.stdout):
+                yield "h265", pts, es
+        finally:
+            try: p.kill()
+            except OSError: pass
+        return
+    for pts, es in tsrtp.video_aus(url, stop.is_set, detect_h264=False):
+        yield codec, pts, es
 
 
 def frames(cam, stop, sub=True):
@@ -150,16 +192,20 @@ def frames(cam, stop, sub=True):
     n = cam["id"] * 100 + (2 if sub else 1)
     base_url = os.environ.get("RELAY", "").rstrip("/")
     if not base_url: raise RuntimeError("RELAY wymagane")
-    pk = Packer(); started = False; t_open = time.monotonic(); nfr = 0
+    pk = None; source = source_codec(cam, sub); started = False; t_open = time.monotonic(); nfr = 0
     tap = AudioTap(cam, stop) if AUDIO_ON else None
     base = [None, 0, 0]       # monotonic0, pts0, ts0
     try:
         url = "%s/s/%d" % (base_url, n)
-        for pts, es in _video(cam, url, stop):
+        for c, pts, es in _video(cam, url, stop, source):
             if stop.is_set(): return
-            nl = [x for x in tsrtp.split_nals(es) if ((x[0] >> 1) & 0x3F) != 35]
+            if pk is None or pk.codec != c:
+                pk = Packer(c)
+            nl = tsrtp.split_nals(es)
+            if c == "h265":
+                nl = [x for x in nl if ((x[0] >> 1) & 0x3F) != 35]
             if not nl: continue
-            key = any(((x[0] >> 1) & 0x3F) in (32, 16, 17, 18, 19, 20, 21) for x in nl)
+            key = any((x[0] & 0x1F) == 5 for x in nl) if c == "h264" else any(((x[0] >> 1) & 0x3F) in (32, 16, 17, 18, 19, 20, 21) for x in nl)
             if not started:
                 if not key: continue
                 started = True
@@ -192,12 +238,12 @@ if os.environ.get("SDK_META", "1") == "0": META = {"pre": [], "post": []}
 
 def _emit(pk, cur, ts, key):
     out = []
-    if key:
+    if key and pk.codec == "h265":
         for m in META["pre"]: out.append(pk.meta(ts, m))
     for i, n in enumerate(cur):
         last = i == len(cur) - 1
         out.extend(pk.nal(n, ts, last and ((n[0] >> 1) & 0x3f) < 32))
-    if key:
+    if key and pk.codec == "h265":
         for m in META["post"]: out.append(pk.meta(ts, m))
     return out, key
 

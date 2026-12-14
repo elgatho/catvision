@@ -58,6 +58,30 @@ def snapshot(n):
 
 
 _AUD = {}
+_CODECS = {}
+
+
+def _probe_codec(n):
+    """Probe the source codec once. Real camera streams remain native; only test sources are synthetic."""
+    if n in _CODECS and time.time() - _CODECS[n][0] < 300:
+        return _CODECS[n][1]
+    codec = "h264"
+    cam = _cam(n // 100)
+    if cam:
+        try:
+            pre, _ = _src_args(n)
+            p = subprocess.run(["ffprobe", "-v", "error", *pre, "-select_streams", "v:0",
+                                "-show_entries", "stream=codec_name", "-of", "csv=p=0"],
+                               capture_output=True, timeout=25)
+            name = p.stdout.decode(errors="replace").strip().lower()
+            if "265" in name or "hevc" in name:
+                codec = "h265"
+            elif "264" in name or "avc" in name:
+                codec = "h264"
+        except Exception:
+            pass
+    _CODECS[n] = (time.time(), codec)
+    return codec
 
 
 def _has_audio(n):
@@ -123,9 +147,12 @@ def native(n):
     return bool(os.environ.get("RELAY")) and bool(_cam(n // 100))
 
 
-def _sdp(audio):
+def _sdp(audio, codec="h265"):
+    video = "H265" if codec == "h265" else "H264"
     s = ("v=0\r\no=- 0 0 IN IP4 127.0.0.1\r\ns=NVR\r\nc=IN IP4 0.0.0.0\r\nt=0 0\r\n"
-         "m=video 0 RTP/AVP 96\r\na=rtpmap:96 H265/90000\r\na=control:track0\r\n")
+         "m=video 0 RTP/AVP 96\r\n" + ("a=rtpmap:96 %s/90000\r\na=control:track0\r\n" % video))
+    if codec == "h264":
+        s = s.replace("a=control:track0\r\n", "a=fmtp:96 packetization-mode=1\r\na=control:track0\r\n")
     if audio:
         s += ("m=audio 0 RTP/AVP 97\r\na=rtpmap:97 MPEG4-GENERIC/16000/1\r\n"
               "a=fmtp:97 profile-level-id=1;mode=AAC-hbr;sizelength=13;indexlength=3;indexdeltalength=3;config=1408\r\na=control:track1\r\n")
@@ -177,7 +204,7 @@ def serve(sock, req=b""):
                 extra = "Public: OPTIONS, DESCRIBE, SETUP, PLAY, TEARDOWN, GET_PARAMETER\r\n"
             elif meth == "DESCRIBE":
                 if native(n):
-                    sdp = _sdp(_has_audio(n))
+                    sdp = _sdp(_has_audio(n), _probe_codec(n))
                 elif proc is None:
                     proc, us, sdp = _start(n)
                     qq = _Q()

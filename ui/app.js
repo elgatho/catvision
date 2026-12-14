@@ -638,15 +638,15 @@ function Backup() {
 
 // ---------- live view ----------
 const MS = window.ManagedMediaSource || window.MediaSource;
-const WSURL = (n, audio) => (location.protocol === "https:" ? "wss://" + location.hostname + ":7682/" : "ws://" + location.hostname + ":7681/") + n + "?fmp4=1" + (audio ? "&audio=1" : "");
+const WSURL = (n, audio, transcode = false) => (location.protocol === "https:" ? "wss://" + location.hostname + ":7682/" : "ws://" + location.hostname + ":7681/") + n + "?fmp4=1" + (audio ? "&audio=1" : "") + (transcode ? "&transcode=1" : "");
 
-// Odtwarzacz fMP4 przez WebSocket + MSE (serwer transkoduje do H.264, więc działa też dla kamer H.265).
+// Odtwarzacz fMP4 przez WebSocket + MSE (serwer przekazuje natywnie H.264/H.265, gdy kodek obsługuje przeglądarka).
 function Player({n, active, onState, url: wsUrl, live = true, audio = false}) {
   const vr = useRef(null);
   useEffect(() => {
     if (!active || !MS) return;
     const v = vr.current;
-    let ws, ms, sb, url, q = [], dead = false, retry, last = Date.now(), watch;
+    let ws, ms, sb, url, q = [], dead = false, retry, last = Date.now(), watch, transcode = false;
     const state = s => onState && onState(s);
     const pump = () => {
       if (!sb || sb.updating || !q.length) return;
@@ -665,13 +665,22 @@ function Player({n, active, onState, url: wsUrl, live = true, audio = false}) {
       try { if (url) URL.revokeObjectURL(url); } catch (e) {}
       v.removeAttribute("src"); v.load(); sb = ms = ws = url = null; q = [];
     };
+    const fallbackToTranscode = () => {
+      if (transcode) { state("error"); return; }
+      transcode = true;
+      cleanup();
+      connect();
+    };
     const connect = () => {
       if (dead) return;
       state("connecting"); last = Date.now();
-      ws = new WebSocket(wsUrl || WSURL(n, audio)); ws.binaryType = "arraybuffer";
+      const base = wsUrl || WSURL(n, audio);
+      const target = transcode ? base + (base.includes("?") ? "&" : "?") + "transcode=1" : base;
+      ws = new WebSocket(target); ws.binaryType = "arraybuffer";
       ws.onmessage = e => {
         last = Date.now();
         if (typeof e.data === "string") {
+          if (!MS.isTypeSupported('video/mp4; codecs="' + e.data + '"')) { fallbackToTranscode(); return; }
           ms = new MS(); url = URL.createObjectURL(ms);
           if (window.ManagedMediaSource) v.disableRemotePlayback = true;
           v.src = url;
@@ -684,7 +693,7 @@ function Player({n, active, onState, url: wsUrl, live = true, audio = false}) {
                 pump(); tidy();
               });
               pump();
-            } catch (x) { state("error"); }
+            } catch (x) { fallbackToTranscode(); }
           }, {once: true});
         } else { q.push(new Uint8Array(e.data)); if (q.length > 150) q.splice(0, 100); pump(); state("live"); v.play().catch(() => {}); }
       };

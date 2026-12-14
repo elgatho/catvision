@@ -1,7 +1,7 @@
 """WebSocket live-view (jsVideoPlugin, protokol 'DirectDeviceCustom' 0.1) z testowym strumieniem FFmpeg.
 Klient: ws://host:7681/<kanał*100+strumień>?version=0.1&cipherSuites=0&sessionID=..
 Klient po otwarciu wysyła 44B playCmd; serwer odpowiada 40B nagłówkiem 'IMKH' i dalej strumieniem PS."""
-import socket, threading, struct, hashlib, base64, subprocess, sys, os, time
+import socket, threading, struct, hashlib, base64, subprocess, sys, os, time, json, re
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 
@@ -88,6 +88,99 @@ def real_cam(ch):
     return c if c and c.get("ip") and c.get("user") and c.get("enabled", 1) else None
 
 
+def _codec_from_probe(data):
+    streams = json.loads(data)["streams"]
+    if not streams:
+        raise RuntimeError("ffprobe returned no video stream")
+    stream = streams[0]
+    name = stream.get("codec_name", "").lower()
+    extra = bytearray()
+    for line in stream.get("extradata", "").splitlines():
+        if ":" not in line:
+            continue
+        words = line.split(":", 1)[1].split("  ", 1)[0].split()
+        try:
+            extra.extend(bytes.fromhex("".join(words)))
+        except ValueError:
+            continue
+
+    if name == "h264":
+        if len(extra) >= 4 and extra[0] == 1:
+            profile = extra[1:4]
+        else:
+            profile = None
+            for marker in re.finditer(b"\x00\x00(?:\x00)?\x01", extra):
+                pos = marker.end()
+                nal = extra[pos:]
+                if len(nal) >= 4 and nal[0] & 0x1F == 7:
+                    profile = nal[1:4]
+                    break
+        if profile is None:
+            raise RuntimeError("ffprobe did not return H.264 SPS codec parameters")
+        return "avc1.%02X%02X%02X" % tuple(profile)
+
+    if name == "hevc":
+        if len(extra) >= 13 and extra[0] == 1:
+            profile_byte = extra[1]
+            compatibility = int.from_bytes(extra[2:6], "big")
+            constraints = int.from_bytes(extra[6:12], "big")
+            level = extra[12]
+        else:
+            nal = None
+            markers = list(re.finditer(b"\x00\x00(?:\x00)?\x01", extra))
+            for i, marker in enumerate(markers):
+                start = marker.end()
+                end = markers[i + 1].start() if i + 1 < len(markers) else len(extra)
+                candidate = extra[start:end]
+                if len(candidate) >= 3 and (candidate[0] >> 1) & 0x3F == 33:
+                    nal = candidate
+                    break
+            if nal is None:
+                raise RuntimeError("ffprobe did not return HEVC SPS codec parameters")
+
+            rbsp = bytearray()
+            zeros = 0
+            for byte in nal[2:]:
+                if zeros == 2 and byte == 3:
+                    zeros = 0
+                    continue
+                rbsp.append(byte)
+                zeros = zeros + 1 if byte == 0 else 0
+
+            bit = 8
+            def read_bits(count):
+                nonlocal bit
+                value = 0
+                for _ in range(count):
+                    if bit >= len(rbsp) * 8:
+                        raise RuntimeError("truncated HEVC SPS profile")
+                    value = (value << 1) | ((rbsp[bit // 8] >> (7 - bit % 8)) & 1)
+                    bit += 1
+                return value
+
+            profile_space = read_bits(2)
+            tier = read_bits(1)
+            profile_idc = read_bits(5)
+            compatibility = read_bits(32)
+            constraints = read_bits(48)
+            level = read_bits(8)
+            profile_byte = (profile_space << 6) | (tier << 5) | profile_idc
+
+        profile_space = profile_byte >> 6
+        tier = (profile_byte >> 5) & 1
+        profile_idc = profile_byte & 0x1F
+        compatibility = int(f"{compatibility:032b}"[::-1], 2)
+        constraint_hex = f"{constraints:012X}"
+        while constraint_hex.endswith("00"):
+            constraint_hex = constraint_hex[:-2]
+        space = ("", "A", "B", "C")[profile_space]
+        suffix = "." + constraint_hex if constraint_hex else ""
+        return "hvc1.%s%d.%d.%s%d%s" % (
+            space, profile_idc, compatibility, "H" if tier else "L", level, suffix)
+
+    raise RuntimeError("unsupported camera video codec: %s" % (name or "unknown"))
+
+
 def stream_playback(sock, n, start, speed=1.0):
     import tempfile
     sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -125,6 +218,7 @@ def stream_fmp4(sock, path):
     from urllib.parse import parse_qs, urlparse
     q = parse_qs(urlparse(path).query)
     aud = q.get("audio", ["0"])[0] == "1"
+    transcode = q.get("transcode", ["0"])[0] == "1"
     if q.get("start"):
         try: sp = max(0.5, min(8.0, float(q.get("speed", ["1"])[0])))
         except ValueError: sp = 1.0
@@ -133,15 +227,33 @@ def stream_fmp4(sock, path):
     if cam:
         from urllib.parse import quote
         import camsrc
-        w = 1920 if st == 1 else 1280
-        src = [FFMPEG, "-loglevel", "error", "-flags", "-output_corrupt", *camsrc.input_args(cam, n), *(["-af", "aresample=async=1:first_pts=0", "-c:a", "aac", "-ar", "16000", "-ac", "1", "-b:a", "32k"] if aud else ["-an"]),
-               "-vf", f"scale='min({w},iw)':-2", "-c:v", "libx264", "-preset", "ultrafast", "-tune", "zerolatency",
-               "-profile:v", "baseline", "-level", "4.0", "-g", "40", "-bf", "0"]
+        pre = camsrc.input_args(cam, n)
+        audio_map = ["-map", "0:a:0?"] if aud else []
+        audio_enc = ["-af", "aresample=async=1:first_pts=0", "-c:a", "aac", "-ar", "16000", "-ac", "1", "-b:a", "32k"] if aud else ["-an"]
+        if transcode:
+            w = 1920 if st == 1 else 1280
+            codec = "avc1.42C028"
+            src = [FFMPEG, "-loglevel", "error", "-flags", "-output_corrupt", *pre,
+                   "-map", "0:v:0", *audio_map, *audio_enc,
+                   "-vf", f"scale='min({w},iw)':-2", "-c:v", "libx264", "-preset", "ultrafast", "-tune", "zerolatency",
+                   "-profile:v", "baseline", "-level", "4.0", "-g", "40", "-bf", "0", "-pix_fmt", "yuv420p"]
+        else:
+            ffprobe = os.environ.get("FFPROBE", "ffprobe")
+            probe = subprocess.run([ffprobe, "-v", "error", *pre,
+                                    "-select_streams", "v:0", "-show_data",
+                                    "-show_entries", "stream=codec_name,extradata",
+                                    "-of", "json"], capture_output=True, text=True, timeout=25)
+            if probe.returncode:
+                raise RuntimeError("ffprobe failed: %s" % probe.stderr.strip())
+            codec = _codec_from_probe(probe.stdout)
+            src = [FFMPEG, "-loglevel", "error", "-flags", "-output_corrupt", *pre,
+                   "-map", "0:v:0", *audio_map, *audio_enc, "-c:v", "copy"]
     else:
         src = test_source(ch, st)[:-3]
-    p = subprocess.Popen(src + ["-pix_fmt", "yuv420p", "-movflags", "frag_keyframe+empty_moov+default_base_moof",
+    p = subprocess.Popen(src + ["-movflags", "frag_keyframe+empty_moov+default_base_moof",
                                 "-frag_duration", "100000", "-flush_packets", "1", "-f", "mp4", "-"], stdout=subprocess.PIPE)   # fragment co ~100 ms (nie co GOP – dawalo paczki co kilka s)
-    ws_send(sock, (("avc1.42C028" if cam else "avc1.42C01F") + (",mp4a.40.2" if aud else "")).encode(), 1)
+    video_codec = codec if cam else "avc1.42C01F"
+    ws_send(sock, (video_codec + (",mp4a.40.2" if aud else "")).encode(), 1)
     threading.Thread(target=_drain, args=(sock,), daemon=True).start()
     try:
         while True:
