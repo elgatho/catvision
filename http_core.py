@@ -315,9 +315,13 @@ class H(BaseHTTPRequestHandler):
         if u.path == "/poc/status":
             return self._send(200, poc_api.status_json(), "application/json")
         if u.path == "/poc/logs/export":
-            body = poc_api.logs_export().encode("utf-8", "replace")
-            self.send_response(200); self.send_header("Content-Type", "text/plain; charset=utf-8")
-            self.send_header("Content-Disposition", 'attachment; filename="catvision-logs-%s.txt"' % time.strftime("%Y%m%d-%H%M%S"))
+            import diag
+            dbg = parse_qs(u.query).get("debug", ["0"])[0] in ("1", "true", "yes")
+            if dbg and self._level != auth.ADMIN:
+                return self._send(403, json.dumps({"error": "forbidden"}), "application/json")
+            body = diag.export_zip(dbg)
+            self.send_response(200); self.send_header("Content-Type", "application/zip")
+            self.send_header("Content-Disposition", 'attachment; filename="catvision-%s-%s.zip"' % ("debug" if dbg else "logs", time.strftime("%Y%m%d-%H%M%S")))
             self.send_header("Content-Length", str(len(body))); self.end_headers(); self.wfile.write(body); return
         if u.path == "/poc/logs":
             q = parse_qs(u.query)
@@ -421,6 +425,18 @@ class H(BaseHTTPRequestHandler):
             return self._send(200, ax)
         if u.path == "/ISAPI/System/Holidays":
             return self._send(200, conf.load("holidays.json").get("xml") or isapi_common.STATIC[u.path]())
+        if u.path == "/ISAPI/Event/notification/alertStream":
+            # NVR-owy alertStream: hikvision_next (HA) czyta stad zdarzenia ze wszystkich kanalow (multipart/mixed, jak prawdziwy NVR)
+            self.send_response(200); self.send_header("Content-Type", "multipart/mixed; boundary=boundary")
+            self.send_header("Connection", "keep-alive"); self.end_headers()
+            self.close_connection = True
+            try:
+                self.wfile.flush()
+                self.connection.settimeout(None)
+                import events; events.alert_stream_serve(self.wfile, self.connection.getsockname()[0], str(self.server.server_address[1]))
+            except OSError:
+                pass
+            return
         if u.path in isapi_common.STATIC:
             return self._send(200, isapi_common.STATIC[u.path]())
         d = dynamic(u.path, u.query)
@@ -1004,3 +1020,11 @@ class H(BaseHTTPRequestHandler):
 
     def log_message(self, fmt, *a):
         print("%s %s" % (self.address_string(), fmt % a))
+        try:    # rejestr klientow ISAPI/SDK do pakietu diagnostycznego (diag.py)
+            if len(a) >= 2 and isinstance(a[0], str):
+                import diag
+                rl = a[0].split(" ")
+                if len(rl) >= 2:
+                    diag.note_request(self.client_address[0], self.headers.get("User-Agent"), rl[0], rl[1], a[1])
+        except Exception:
+            pass

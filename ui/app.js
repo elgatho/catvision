@@ -193,9 +193,10 @@ function Services({me}) {
       ${Object.entries(res.svc).map(([k, v]) => html`<tr><td>${k}</td><td>${v.cpu != null ? v.cpu : "–"}</td><td>${v.rss != null ? fmtBytes(v.rss) : "–"}</td><td>${v.procs != null ? v.procs : "–"}</td><td>${v.ffmpeg != null ? v.ffmpeg : "–"}</td></tr>`)}</table></div>`}
     ${sub === "Logs" && html`<div><div class="row"><select value=${svc} onChange=${e => setSvc(e.target.value)}><option value="">all services</option>${["aio", "relay", "api", "ws", "sdk", "recorder", "motion"].map(x => html`<option>${x}</option>`)}</select>
       <input placeholder="filter" value=${q} onInput=${e => setQ(e.target.value)}/>
-      <a href="/poc/logs/export"><button>Export logs</button></a></div>
+      <a href="/poc/logs/export"><button>Export logs (ZIP)</button></a>
+      <a href="/poc/logs/export?debug=1"><button>Export debug (ZIP + configuration)</button></a></div>
       <pre class="log">${log}</pre>
-      <div class="s">The export is a text file with passwords, tokens and cookies masked (IP addresses are kept - check before posting). Found a bug or have a camera that doesn't work? <a href="https://github.com/elgatho/catvision/issues/new" target="_blank" rel="noopener">Report an issue on GitHub</a> and attach the file.</div></div>`}
+      <div class="s">Having a problem (camera doesn't play, Home Assistant or Hik-Connect shows nothing)? Use <b>Export debug</b>: you get one ZIP with <code>logs.txt</code> and <code>config.txt</code> (camera models, codecs, settings, which apps talk to this device). Passwords, tokens and cookies are masked; IP addresses are kept - check before posting. Then <a href="https://github.com/elgatho/catvision/issues/new" target="_blank" rel="noopener">report an issue on GitHub</a> and attach the ZIP and a short description of what you did and what you expected.</div></div>`}
     ${sub === "Backup" && html`<${Backup}/>`}</div>`;
 }
 

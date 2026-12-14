@@ -12,18 +12,59 @@ import cams, playback, storage
 import camproxy
 import isapi_common
 
+# --- alertStream po stronie NVR (GET /ISAPI/Event/notification/alertStream): hikvision_next w HA czyta zdarzenia stad ---
+_SUBS = []                       # kolejki aktywnych klientow alertStream
+_SUBS_LOCK = threading.Lock()
+
+
+def alert_xml(cam, etype, state="active", ip="", port="8080"):
+    return ('<?xml version="1.0" encoding="UTF-8"?>\n<EventNotificationAlert version="2.0" xmlns="http://www.isapi.org/ver20/XMLSchema">'
+            f'<ipAddress>{ip or "192.0.2.10"}</ipAddress><portNo>{port}</portNo><protocolType>HTTP</protocolType>'
+            f'<macAddress>00:00:00:00:00:01</macAddress><dynChannelID>{cam}</dynChannelID><channelID>{cam}</channelID>'
+            f'<dateTime>{time.strftime("%Y-%m-%dT%H:%M:%S%z")}</dateTime><activePostCount>{1 if state == "active" else 0}</activePostCount>'
+            f'<eventType>{etype}</eventType><eventState>{state}</eventState><eventDescription>{etype} alarm</eventDescription></EventNotificationAlert>')
+
+
+def alert_stream_serve(wfile, ip="", port="80", heartbeat=10.0, stop=lambda: False):
+    """Petla odpowiedzi multipart dla jednego klienta alertStream: zdarzenia z push_alert + heartbeat (videoloss inactive jak w prawdziwym NVR).
+    Konczy sie przy zerwaniu polaczenia (OSError)."""
+    import queue
+    q = queue.Queue(maxsize=200)
+    with _SUBS_LOCK:
+        _SUBS.append(q)
+    print("alertStream (NVR) klient podlaczony, aktywnych:", len(_SUBS), flush=True)
+    def part(xml):
+        b = xml.encode()
+        wfile.write(b"--boundary\r\nContent-Type: application/xml; charset=\"UTF-8\"\r\nContent-Length: %d\r\n\r\n" % len(b) + b + b"\r\n"); wfile.flush()
+    try:
+        part(alert_xml(0, "videoloss", "inactive", ip, port))
+        while not stop():
+            try:
+                x = q.get(timeout=heartbeat)
+            except queue.Empty:
+                x = alert_xml(0, "videoloss", "inactive", ip, port)   # heartbeat
+            part(x)
+    except OSError:
+        pass
+    finally:
+        with _SUBS_LOCK:
+            if q in _SUBS: _SUBS.remove(q)
+        print("alertStream (NVR) klient odlaczony, aktywnych:", len(_SUBS), flush=True)
+
+
 def push_alert(cam, etype, state="active"):
-    """POST EventNotificationAlert do hosta ustawionego przez HA (Event/notification/httpHosts)."""
+    """Zdarzenie -> klienci alertStream NVR (zawsze) oraz POST do hosta z Event/notification/httpHosts (jesli ustawiony)."""
+    with _SUBS_LOCK:
+        subs = list(_SUBS)
+    for q in subs:
+        try: q.put_nowait(alert_xml(cam, etype, state))
+        except Exception: pass     # pelna kolejka = wolny klient; pomijamy
     import urllib.request
     h = isapi_common.HTTP_HOST
     if not h.get("ipAddress"):
         return   # push wylaczony (brak ALERT_HOST / httpHosts)
     url = f"http://{h['ipAddress']}:{h['portNo']}{h['url']}"
-    xml = ('<?xml version="1.0" encoding="UTF-8"?>\n<EventNotificationAlert version="2.0" xmlns="http://www.isapi.org/ver20/XMLSchema">'
-           f'<ipAddress>192.0.2.10</ipAddress><portNo>8080</portNo><protocolType>HTTP</protocolType>'
-           f'<macAddress>00:00:00:00:00:01</macAddress><dynChannelID>{cam}</dynChannelID><channelID>{cam}</channelID>'
-           f'<dateTime>{time.strftime("%Y-%m-%dT%H:%M:%S%z")}</dateTime><activePostCount>1</activePostCount>'
-           f'<eventType>{etype}</eventType><eventState>{state}</eventState><eventDescription>{etype} alarm</eventDescription></EventNotificationAlert>')
+    xml = alert_xml(cam, etype, state)
     rq = urllib.request.Request(url, data=xml.encode(), method="POST", headers={"Content-Type": "application/xml"})
     try:
         urllib.request.urlopen(rq, timeout=5).read()
