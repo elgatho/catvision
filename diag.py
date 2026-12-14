@@ -100,7 +100,8 @@ def probe_cam(cid):
     info = {"ts": time.time(), "ip": c.get("ip"), "proto": c.get("proto") or "ISAPI", "sig": _sig(c), "isapi": {}, "streams": [], "rtsp": {}}
     for key, path in (("deviceInfo", "/ISAPI/System/deviceInfo"), ("streaming", "/ISAPI/Streaming/channels"),
                       ("audio", "/ISAPI/System/Audio/channels"), ("time", "/ISAPI/System/time"),
-                      ("ptz", "/ISAPI/PTZCtrl/channels/1/capabilities")):
+                      ("ptz", "/ISAPI/PTZCtrl/channels/1/capabilities"),
+                      ("storage", "/ISAPI/ContentMgmt/Storage/hdd")):
         r = camproxy.cam_isapi(cid, "GET", path)
         if r:
             info["isapi"][key] = {"code": r[0], "xml": (r[1] or "")[:12000]}

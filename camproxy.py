@@ -100,6 +100,12 @@ def cam_isapi(cid, method, path, body=None):
             k = (int(cid), path.lower(), e.code)
             if k in _NOSUP: return e.code, t
             _NOSUP.add(k)
+        if method == "GET" and e.code == 500 and "diskfull" in t.lower():   # kamera bez/z pelna karta SD: firmware zwraca 500 na czesc zapytan; logujemy raz na (kamera, sciezka)
+            k = (int(cid), path.lower(), "diskfull")
+            if k not in _NOSUP:
+                _NOSUP.add(k)
+                print("cam_isapi diskfull", cid, path, "- kamera zglasza brak miejsca/karty SD (blad firmware, nie NVR); kolejne takie bledy nie beda logowane", flush=True)
+            return e.code, t
         print("cam_isapi ERR", cid, method, path, e.code, "REQ:", (body or "")[:3000].replace("\n", " "), "RESP:", t[:600].replace("\n", " "), flush=True)
         return e.code, t
     except Exception as e:
