@@ -150,7 +150,7 @@ def frames(cam, stop):
     n = cam["id"] * 100 + 2
     base_url = os.environ.get("RELAY", "").rstrip("/")
     if not base_url: raise RuntimeError("RELAY wymagane")
-    pk = Packer(); started = False
+    pk = Packer(); started = False; t_open = time.monotonic(); nfr = 0
     tap = AudioTap(cam, stop) if AUDIO_ON else None
     base = [None, 0, 0]       # monotonic0, pts0, ts0
     try:
@@ -163,6 +163,8 @@ def frames(cam, stop):
             if not started:
                 if not key: continue
                 started = True
+                print("sdk_live: kamera %s pierwsza klatka kluczowa po %.1f s (%s)" % (cam["id"], time.monotonic() - t_open, url), flush=True)
+            nfr += 1
             now = time.monotonic()
             if base[0] is None: base[0], base[1], base[2] = now, pts, pts
             d = base[0] + ((pts - base[1]) & 0x1FFFFFFFF) / 90000 - now
@@ -173,7 +175,10 @@ def frames(cam, stop):
                 au = [pk.audio((n_ * 160) & 0xffffffff, d_) for n_, d_ in tap.drain()]
                 pkts = au + pkts
             yield pkts, k
-    except Exception:
+        if not started:
+            print("sdk_live: kamera %s - zrodlo %s zakonczylo sie bez klatki kluczowej H.265 (brak obrazu dla klienta)" % (cam["id"], url), flush=True)
+    except Exception as e:
+        print("sdk_live: kamera %s blad zrodla: %r (klatek: %d)" % (cam["id"], e, nfr), flush=True)
         return
 
 
