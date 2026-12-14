@@ -18,11 +18,15 @@ _SUBS_LOCK = threading.Lock()
 
 
 def alert_xml(cam, etype, state="active", ip="", port="8080"):
-    return ('<?xml version="1.0" encoding="UTF-8"?>\n<EventNotificationAlert version="2.0" xmlns="http://www.isapi.org/ver20/XMLSchema">'
-            f'<ipAddress>{ip or "192.0.2.10"}</ipAddress><portNo>{port}</portNo><protocolType>HTTP</protocolType>'
-            f'<macAddress>00:00:00:00:00:01</macAddress><dynChannelID>{cam}</dynChannelID><channelID>{cam}</channelID>'
-            f'<dateTime>{time.strftime("%Y-%m-%dT%H:%M:%S%z")}</dateTime><activePostCount>{1 if state == "active" else 0}</activePostCount>'
-            f'<eventType>{etype}</eventType><eventState>{state}</eventState><eventDescription>{etype} alarm</eventDescription></EventNotificationAlert>')
+    # wiele linii, znaczniki <EventNotificationAlert ...> i </EventNotificationAlert> w osobnych liniach - tak jak prawdziwy NVR;
+    # pyHik (HA integracja "hikvision", python-requests) czyta alertStream linia po linii i inaczej nie wykrywa konca zdarzenia
+    return ('<?xml version="1.0" encoding="UTF-8"?>\n'
+            '<EventNotificationAlert version="2.0" xmlns="http://www.isapi.org/ver20/XMLSchema">\n'
+            f'<ipAddress>{ip or "192.0.2.10"}</ipAddress>\n<portNo>{port}</portNo>\n<protocolType>HTTP</protocolType>\n'
+            f'<macAddress>00:00:00:00:00:01</macAddress>\n<dynChannelID>{cam}</dynChannelID>\n<channelID>{cam}</channelID>\n'
+            f'<dateTime>{time.strftime("%Y-%m-%dT%H:%M:%S%z")}</dateTime>\n<activePostCount>{1 if state == "active" else 0}</activePostCount>\n'
+            f'<eventType>{etype}</eventType>\n<eventState>{state}</eventState>\n<eventDescription>{etype} alarm</eventDescription>\n'
+            '</EventNotificationAlert>')
 
 
 def alert_stream_serve(wfile, ip="", port="80", heartbeat=10.0, stop=lambda: False):
@@ -38,12 +42,26 @@ def alert_stream_serve(wfile, ip="", port="80", heartbeat=10.0, stop=lambda: Fal
         wfile.write(b"--boundary\r\nContent-Type: application/xml; charset=\"UTF-8\"\r\nContent-Length: %d\r\n\r\n" % len(b) + b + b"\r\n"); wfile.flush()
     try:
         part(alert_xml(0, "videoloss", "inactive", ip, port))
+        act = {}; last_tx = time.time()
         while not stop():
             try:
-                x = q.get(timeout=heartbeat)
+                x = q.get(timeout=1.0)
             except queue.Empty:
-                x = alert_xml(0, "videoloss", "inactive", ip, port)   # heartbeat
-            part(x)
+                x = None
+            now = time.time()
+            if x:
+                m = re.search(r"<channelID>(\d+)</channelID>.*?<eventType>([^<]+)</eventType>\s*<eventState>([^<]+)</eventState>", x, re.S)
+                if m:
+                    k = (m.group(1), m.group(2))
+                    if m.group(3) == "active": act[k] = now
+                    else: act.pop(k, None)
+                part(x); last_tx = now
+            # zdarzenia 'active' sa odnawiane (co ok. 10 s); po 15 s ciszy wysylamy 'inactive', zeby czujnik ruchu w HA zgasl
+            for k, t in list(act.items()):
+                if now - t > 15:
+                    del act[k]; part(alert_xml(int(k[0]), k[1], "inactive", ip, port)); last_tx = now
+            if now - last_tx >= heartbeat:
+                part(alert_xml(0, "videoloss", "inactive", ip, port)); last_tx = now   # heartbeat
     except OSError:
         pass
     finally:
