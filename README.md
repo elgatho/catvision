@@ -45,7 +45,7 @@ Then add cameras under *Camera management* (RTSP main/sub stream URLs, ONVIF or 
 
 Optional environment variables (see `deploy/docker-compose.yml`): `TZ`, `NVR_USER`/`NVR_PASSWORD` (one-time headless seeding of the first account only), `REC_SEG`, `KEEP_DAYS`, `MOTION_ONLY`.
 
-Ports: `8080` HTTP (UI, ISAPI), `8443` HTTPS, `7681/7682` WebSocket streaming, `8000` SDK, `5060/udp` SIP.
+Ports: `8080` HTTP (UI, ISAPI), `8443` HTTPS, `554` RTSP (Home Assistant/Hikvision), `7681/7682` WebSocket streaming, `8000` SDK, `5060/udp` SIP. Home Assistant's Hikvision integration expects standard RTSP host port `554`; Compose forwards it to Catvision's RTSP listener on container port `7681`.
 
 ## Screenshots
 
