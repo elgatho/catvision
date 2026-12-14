@@ -123,9 +123,13 @@ def run(url, emit, want_audio=True, stop=lambda: False):
                 if pusi or pid in bufs: bufs.setdefault(pid, bytearray()).extend(pl)
 
 
-def video_aus(url, stop=lambda: False):
-    """Generator (pts, es) - jedna jednostka dostepu wideo (PES) z MPEG-TS pod url (relay)."""
-    resp = urllib.request.urlopen(url, timeout=30)
+class H264Source(Exception):
+    """Zrodlo ma wideo H.264 (stream_type 0x1b) - sciezka SDK wymaga H.265, wiec trzeba transkodowac."""
+
+
+def video_aus(url, stop=lambda: False, opener=None):
+    """Generator (pts, es) - jedna jednostka dostepu wideo (PES) z MPEG-TS pod url (relay) lub z opener() (obiekt z read/close)."""
+    resp = opener() if opener else urllib.request.urlopen(url, timeout=30)
     pmt = vpid = None
     buf, carry = bytearray(), b""
     got = False
@@ -153,6 +157,7 @@ def video_aus(url, stop=lambda: False):
                     while j + 5 <= end:
                         st, ep, il = q[j], ((q[j + 1] & 0x1F) << 8) | q[j + 2], ((q[j + 3] & 0xF) << 8) | q[j + 4]
                         if st == 0x24: vpid = ep
+                        elif st == 0x1b and vpid is None: raise H264Source()
                         j += 5 + il
                 elif pid == vpid and vpid is not None:
                     if pusi:

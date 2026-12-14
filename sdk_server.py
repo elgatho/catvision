@@ -324,17 +324,21 @@ def playback(c, addr, f):
         lst.close()
         try:
             import sdk_ps, sdk_live
-            fps = 20.0
+            fps = 20.0; h264 = False
             try:
-                o = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries", "stream=r_frame_rate", "-of", "csv=p=0", segs[0][4]],
+                o = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries", "stream=r_frame_rate,codec_name", "-of", "csv=p=0", segs[0][4]],
                                    capture_output=True, text=True, timeout=10).stdout.strip()
+                parts = o.split(",")
+                h264 = "h264" in parts
+                o = next(x for x in parts if "/" in x)
                 a_, b_ = o.split("/"); fps = float(a_) / float(b_) if float(b_) else 20.0
                 if not 1 <= fps <= 120: fps = 20.0
             except Exception: pass
             step = int(90000 / fps)
             p = subprocess.Popen([os.environ.get("FFMPEG", "ffmpeg"), "-loglevel", "error", "-readrate", os.environ.get("SDK_PB_RATE", "2"), "-readrate_initial_burst", "10",
-                                  "-f", "concat", "-safe", "0", "-i", lst.name, "-t", str(max(1, t1 - t0 + 1)), "-an", "-c:v", "copy",
-                                  "-f", "hevc", "-"], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+                                  "-f", "concat", "-safe", "0", "-i", lst.name, "-t", str(max(1, t1 - t0 + 1)), "-an"]
+                                 + (["-c:v", "libx265", "-preset", "ultrafast", "-pix_fmt", "yuv420p", "-x265-params", "bframes=0:repeat-headers=1:log-level=error"] if h264 else ["-c:v", "copy"])
+                                 + ["-f", "hevc", "-"], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
             proc[0] = p
             c.sendall(PB_HEAD); n = 0
             buf = bytearray(); pts = [(t0 * 90000 - 931439196) % (1 << 33)]   # PTS = czas bezwzgledny (wzorzec z rejestratora)

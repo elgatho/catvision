@@ -119,6 +119,30 @@ def source(cam, stop):
         yield from pkts
 
 
+_H264 = set()     # id kamer z H.264 (po pierwszym wykryciu): od razu transkodujemy do H.265
+
+
+def _video(cam, url, stop):
+    """(pts, es) H.265 z relaya; kamera H.264 -> ffmpeg libx265 (klient SDK/IMKH obsluguje tylko H.265)."""
+    import tsrtp
+    if cam["id"] not in _H264:
+        try:
+            yield from tsrtp.video_aus(url, stop.is_set)
+            return
+        except tsrtp.H264Source:
+            _H264.add(cam["id"])
+            print("sdk_live: kamera %s nadaje H.264 - transkoduje do H.265 (libx265) dla klienta SDK" % cam["id"], flush=True)
+    p = subprocess.Popen([os.environ.get("FFMPEG", "ffmpeg"), "-loglevel", "error", "-f", "mpegts", "-i", url, "-an",
+                          "-c:v", "libx265", "-preset", "ultrafast", "-tune", "zerolatency", "-pix_fmt", "yuv420p",
+                          "-x265-params", "bframes=0:keyint=40:min-keyint=40:repeat-headers=1:log-level=error",
+                          "-f", "mpegts", "-"], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+    try:
+        yield from tsrtp.video_aus(url, stop.is_set, opener=lambda: p.stdout)
+    finally:
+        try: p.kill()
+        except OSError: pass
+
+
 def frames(cam, stop):
     """Generator (lista pakietow jednej ramki, czy_klucz) z relaya: demuks TS w Pythonie, znaczniki RTP z PTS kamery,
     wysylka w tempie PTS (ffmpeg -> pipe dawal serie klatek z tym samym czasem => klatkowanie)."""
@@ -130,7 +154,8 @@ def frames(cam, stop):
     tap = AudioTap(cam, stop) if AUDIO_ON else None
     base = [None, 0, 0]       # monotonic0, pts0, ts0
     try:
-        for pts, es in tsrtp.video_aus("%s/s/%d" % (base_url, n), stop.is_set):
+        url = "%s/s/%d" % (base_url, n)
+        for pts, es in _video(cam, url, stop):
             if stop.is_set(): return
             nl = [x for x in tsrtp.split_nals(es) if ((x[0] >> 1) & 0x3F) != 35]
             if not nl: continue
