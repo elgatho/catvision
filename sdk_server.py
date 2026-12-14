@@ -214,6 +214,8 @@ def live_view(c, addr, f):
         if cam and not (cam.get("ip") and cam.get("user") and cam.get("enabled", 1)): cam = None
     except Exception as e:
         log(addr, "0x30000 cams blad %r" % (e,))
+    # pole S (f[36:40]) w 0x30000: 0 = strumien glowny (HD), 1 = podstrumien (SD) - jak dwStreamType w SDK Hik
+    sub = int.from_bytes(f[36:40], "big") != 0
     def send_live():
         import sdk_live
         try:
@@ -221,7 +223,7 @@ def live_view(c, addr, f):
             if os.environ.get("SDK_AUDIO", "1") != "0":
                 hk[32:34] = int(os.environ.get("SDK_AUDIO_FMT", "0x7110"), 16).to_bytes(2, "little")
             c.sendall(bytes(hk)); n = 0
-            for pkt in sdk_live.shared(cam, stop):
+            for pkt in sdk_live.shared(cam, stop, sub):
                 c.sendall(pkt); n += len(pkt)
         except OSError: pass
         log(addr, "0x30000 zywy koniec")
@@ -237,7 +239,7 @@ def live_view(c, addr, f):
             except OSError: return
             pos += n
         log(addr, "0x30000 koniec nagrania (%dB)" % pos)
-    log(addr, "0x30000 kanal=%s -> %s" % (f[32:36].hex(), ("ZYWY z kamery %s" % cam["name"]) if cam else "nagranie %dB" % len(STREAM)))
+    log(addr, "0x30000 kanal=%s strumien=%s -> %s" % (f[32:36].hex(), "SD(sub)" if sub else "HD(main)", ("ZYWY z kamery %s" % cam["name"]) if cam else "nagranie %dB" % len(STREAM)))
     th = threading.Thread(target=send, daemon=True); th.start()
     c.settimeout(120)
     try:

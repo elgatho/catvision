@@ -125,12 +125,12 @@ _H264 = set()     # id kamer z H.264 (po pierwszym wykryciu): od razu transkoduj
 def _video(cam, url, stop):
     """(pts, es) H.265 z relaya; kamera H.264 -> ffmpeg libx265 (klient SDK/IMKH obsluguje tylko H.265)."""
     import tsrtp
-    if cam["id"] not in _H264:
+    if url not in _H264:
         try:
             yield from tsrtp.video_aus(url, stop.is_set)
             return
         except tsrtp.H264Source:
-            _H264.add(cam["id"])
+            _H264.add(url)
             print("sdk_live: kamera %s nadaje H.264 - transkoduje do H.265 (libx265) dla klienta SDK" % cam["id"], flush=True)
     p = subprocess.Popen([os.environ.get("FFMPEG", "ffmpeg"), "-loglevel", "error", "-f", "mpegts", "-i", url, "-an",
                           "-c:v", "libx265", "-preset", "ultrafast", "-tune", "zerolatency", "-pix_fmt", "yuv420p",
@@ -143,11 +143,11 @@ def _video(cam, url, stop):
         except OSError: pass
 
 
-def frames(cam, stop):
+def frames(cam, stop, sub=True):
     """Generator (lista pakietow jednej ramki, czy_klucz) z relaya: demuks TS w Pythonie, znaczniki RTP z PTS kamery,
     wysylka w tempie PTS (ffmpeg -> pipe dawal serie klatek z tym samym czasem => klatkowanie)."""
     import tsrtp
-    n = cam["id"] * 100 + 2
+    n = cam["id"] * 100 + (2 if sub else 1)
     base_url = os.environ.get("RELAY", "").rstrip("/")
     if not base_url: raise RuntimeError("RELAY wymagane")
     pk = Packer(); started = False; t_open = time.monotonic(); nfr = 0
@@ -209,8 +209,8 @@ LINGER = float(os.environ.get("SDK_LINGER", "15"))   # s: ile trzymac polaczenie
 
 
 class Hub:
-    def __init__(self, cam):
-        self.cam = cam; self.lock = threading.Lock(); self.subs = set()
+    def __init__(self, cam, sub=True):
+        self.cam = cam; self.sub = sub; self.lock = threading.Lock(); self.subs = set()
         self.gop = []            # grupy pakietow od ostatniej klatki kluczowej
         self.running = False; self.idle_since = None
 
@@ -221,7 +221,7 @@ class Hub:
                 with self.lock:
                     if not self.subs and self.idle_since and time.time() - self.idle_since > LINGER:
                         self.running = False; self.gop = []; return
-                for grp, key in frames(self.cam, stop):
+                for grp, key in frames(self.cam, stop, self.sub):
                     with self.lock:
                         if key or len(self.gop) > 300: self.gop = []
                         self.gop.append(grp)
@@ -261,12 +261,13 @@ HUBS = {}
 _HL = threading.Lock()
 
 
-def shared(cam, stop):
+def shared(cam, stop, sub=True):
     """Generator pakietow dla jednego klienta ze wspolnego ffmpeg-a kamery."""
     with _HL:
-        h = HUBS.get(cam["id"])
+        key = (cam["id"], bool(sub))
+        h = HUBS.get(key)
         if h is None or (h.cam.get("ip"), h.cam.get("user"), h.cam.get("password")) != (cam["ip"], cam["user"], cam["password"]):
-            h = HUBS[cam["id"]] = Hub(cam)
+            h = HUBS[key] = Hub(cam, bool(sub))
     q = h.subscribe()
     try:
         while not stop.is_set():
