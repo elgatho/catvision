@@ -163,7 +163,8 @@ def _evdb():
 
 EV_MAX_S = float(os.environ.get("EV_MAX_S", "300"))          # maks. czas jednego zdarzenia (0 = bez limitu)
 EV_COOLDOWN_S = float(os.environ.get("EV_COOLDOWN_S", "120"))  # po osiagnieciu limitu ignorujemy kolejne 'active' tego typu
-_EV_META = {}    # (cam, typ) -> [start, odnowienia]
+EV_GAP_S = float(os.environ.get("EV_GAP_S", "30"))   # przerwa miedzy 'active' bez 'inactive', po ktorej zdarzenie uznajemy za zakonczone
+_EV_META = {}    # (cam, typ) -> [start, odnowienia, ostatnie active]
 _EV_MUTE = {}    # (cam, typ) -> do kiedy ignorowac 'active'
 
 
@@ -179,8 +180,14 @@ def cam_ev_record(cid, et, state):
             if now < _EV_MUTE.get(k, 0):
                 c.commit(); c.close(); return
             i = _EV_OPEN.get(k)
+            m0 = _EV_META.get(k)
+            if i and m0 and now - m0[2] > EV_GAP_S:
+                # kamera nie wyslala 'inactive' (np. tylko pojedyncze 'active'): stare zdarzenie konczy sie na ostatnim 'active'
+                c.execute("UPDATE ev SET end=? WHERE id=?", (m0[2] + 10, i)); _EV_OPEN.pop(k, None); _EV_META.pop(k, None)
+                print(f"zdarzenie kamera {cid} {typ} zakonczone bez 'inactive' po {m0[2] - m0[0]:.0f} s (odnowien: {m0[1]}); nowe po przerwie {now - m0[2]:.0f} s", flush=True)
+                i = None
             if i:
-                m = _EV_META.setdefault(k, [now, 0]); m[1] += 1
+                m = _EV_META.setdefault(k, [now, 0, now]); m[1] += 1; m[2] = now
                 if EV_MAX_S and now - m[0] >= EV_MAX_S:
                     c.execute("UPDATE ev SET end=? WHERE id=?", (now, i)); _EV_OPEN.pop(k, None); _EV_META.pop(k, None)
                     _EV_MUTE[k] = now + EV_COOLDOWN_S
@@ -190,9 +197,9 @@ def cam_ev_record(cid, et, state):
                     c.execute("UPDATE ev SET end=? WHERE id=?", (now + 10, i))
             else:
                 _EV_OPEN[k] = c.execute("INSERT INTO ev(cam,type,start,end) VALUES(?,?,?,?)", (cid, typ, now, now + 10)).lastrowid
-                _EV_META[k] = [now, 0]
+                _EV_META[k] = [now, 0, now]
         elif k in _EV_OPEN:
-            m = _EV_META.pop(k, [now, 0])
+            m = _EV_META.pop(k, [now, 0, now])
             c.execute("UPDATE ev SET end=? WHERE id=?", (now, _EV_OPEN.pop(k)))
             if now - m[0] >= 60: print(f"zdarzenie kamera {cid} {typ} zakonczone po {now - m[0]:.0f} s (odnowien: {m[1]})", flush=True)
         c.commit(); c.close()
