@@ -15,7 +15,7 @@ services:
       # KEEP_DAYS: 7          # retention [days]
       # MOTION_ONLY: 1        # 0 = record continuously
       # SDK_H264_TRANSCODE: "1" # enable HEVC fallback for SDK clients that reject H.264
-    ports: ["8080:8080", "7681:7681", "8000:8000"]
+    ports: ["8080:8080", "554:7681", "7681:7681", "8000:8000"]
     volumes:
       - ${DATA_DIR:-./data}:/data
       # recording disks: every directory under /disks is a separate disk (System > Storage)
