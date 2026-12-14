@@ -337,7 +337,7 @@ def playback(c, addr, f):
             step = int(90000 / fps)
             p = subprocess.Popen([os.environ.get("FFMPEG", "ffmpeg"), "-loglevel", "error", "-readrate", os.environ.get("SDK_PB_RATE", "2"), "-readrate_initial_burst", "10",
                                   "-f", "concat", "-safe", "0", "-i", lst.name, "-t", str(max(1, t1 - t0 + 1)), "-an"]
-                                 + (["-c:v", "libx265", "-preset", "ultrafast", "-pix_fmt", "yuv420p", "-x265-params", "bframes=0:repeat-headers=1:log-level=error"] if h264 else ["-c:v", "copy"])
+                                 + (["-c:v", "libx265", "-preset", "ultrafast", "-pix_fmt", "yuv420p", "-x265-params", "bframes=0:open-gop=0:repeat-headers=1:log-level=error"] if h264 else ["-c:v", "copy"])
                                  + ["-f", "hevc", "-"], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
             proc[0] = p
             c.sendall(PB_HEAD); n = 0

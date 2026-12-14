@@ -134,7 +134,7 @@ def _video(cam, url, stop):
             print("sdk_live: kamera %s nadaje H.264 - transkoduje do H.265 (libx265) dla klienta SDK" % cam["id"], flush=True)
     p = subprocess.Popen([os.environ.get("FFMPEG", "ffmpeg"), "-loglevel", "error", "-f", "mpegts", "-i", url, "-an",
                           "-c:v", "libx265", "-preset", "ultrafast", "-tune", "zerolatency", "-pix_fmt", "yuv420p",
-                          "-x265-params", "bframes=0:keyint=40:min-keyint=40:repeat-headers=1:log-level=error",
+                          "-x265-params", "bframes=0:open-gop=0:no-info=1:keyint=40:min-keyint=40:repeat-headers=1:log-level=error",
                           "-f", "mpegts", "-"], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
     try:
         yield from tsrtp.video_aus(url, stop.is_set, opener=lambda: p.stdout)
