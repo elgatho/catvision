@@ -69,7 +69,7 @@ STATIC = {
     "/ISAPI/Security/capabilities": lambda: _x("SecurityCap", "<supportUserLock>false</supportUserLock>"),
     "/ISAPI/System/deviceInfo": lambda: _x(
         "DeviceInfo",
-        "<deviceName>NVR-PoC</deviceName><deviceID>0000-0001</deviceID><telecontrolID>255</telecontrolID>"
+        "<deviceName>NVR-PoC</deviceName><deviceID>CATVISION-NVR-00000001</deviceID><telecontrolID>255</telecontrolID>"
         "<model>K21B2-PoC</model><serialNumber>PoC0000000001</serialNumber>"
         "<macAddress>00:00:00:00:00:01</macAddress><firmwareVersion>V4.73.110</firmwareVersion>"
         "<firmwareReleasedDate>build 251216</firmwareReleasedDate><encoderVersion>V5.0</encoderVersion>"
@@ -90,7 +90,7 @@ STATIC = {
         + "</AdminAccessProtocolList>"),
     "/ISAPI/Streaming/channels": cams.xml_streaming_list,
     "/ISAPI/ContentMgmt/StreamingProxy/channels": cams.xml_streaming_list,
-    "/ISAPI/System/Video/inputs/channels": lambda: cams.empty_list("VideoInputChannelList"),
+    "/ISAPI/System/Video/inputs/channels": cams.xml_video_input_list,
     "/ISAPI/System/IO/inputs": lambda: cams.empty_list("IOInputPortList"),
     "/ISAPI/System/IO/outputs": lambda: cams.empty_list("IOOutputPortList"),
     "/ISAPI/ContentMgmt/ZeroVideo/channels": lambda: cams.empty_list("ZeroVideoChannelList"),
