@@ -90,7 +90,7 @@ STATIC = {
         + "</AdminAccessProtocolList>"),
     "/ISAPI/Streaming/channels": cams.xml_streaming_list,
     "/ISAPI/ContentMgmt/StreamingProxy/channels": cams.xml_streaming_list,
-    "/ISAPI/System/Video/inputs/channels": lambda: cams.empty_list("VideoInputChannelList"),
+    "/ISAPI/System/Video/inputs/channels": cams.xml_video_input_list,
     "/ISAPI/System/IO/inputs": lambda: cams.empty_list("IOInputPortList"),
     "/ISAPI/System/IO/outputs": lambda: cams.empty_list("IOOutputPortList"),
     "/ISAPI/ContentMgmt/ZeroVideo/channels": lambda: cams.empty_list("ZeroVideoChannelList"),

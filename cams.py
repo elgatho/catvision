@@ -424,6 +424,13 @@ def xml_input_proxy_list():
     return f'<?xml version="1.0" encoding="UTF-8"?>\n<InputProxyChannelList {NS} size="{MAX_CH}">{body}</InputProxyChannelList>'
 
 
+def xml_video_input_list():
+    active = [c for c in list_cams() if c["enabled"]]
+    body = "".join(f"<VideoInputChannel><id>{chan_of(c['id'])}</id><name>{escape(c['name'])}</name>"
+                   "<enabled>true</enabled></VideoInputChannel>" for c in active)
+    return f'<?xml version="1.0" encoding="UTF-8"?>\n<VideoInputChannelList {NS} size="{len(active)}">{body}</VideoInputChannelList>'
+
+
 def xml_input_proxy_one(cid):
     c = get_cam(cid)
     if not c:
