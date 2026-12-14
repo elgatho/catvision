@@ -15,6 +15,7 @@ services:
       # REC_SEG: 300          # recording segment length [s]
       # KEEP_DAYS: 7          # retention [days]
       # MOTION_ONLY: 1        # 0 = record continuously
+      # SDK_H264_PASSTHROUGH: "1" # opt into native H.264 for compatible SDK clients
     ports: ["8080:8080", "7681:7681", "8000:8000"]
     volumes:
       - ${DATA_DIR:-./data}:/data
