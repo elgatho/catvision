@@ -14,6 +14,7 @@ services:
       # REC_SEG: 300          # recording segment length [s]
       # KEEP_DAYS: 7          # retention [days]
       # MOTION_ONLY: 1        # 0 = record continuously
+      # BROWSER_NATIVE_PASSTHROUGH: "1" # enable native camera codecs in UI/PWA browsers
     ports: ["8080:8080", "7681:7681", "8000:8000"]
     volumes:
       - ${DATA_DIR:-./data}:/data

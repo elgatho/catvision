@@ -1,7 +1,8 @@
 """Test PWA: szyfrowanie Web Push (round-trip RFC 8291), JWT VAPID, trasy /app/ po HTTP i HTTPS. Uruchomienie: python3 tests/pwa_test.py"""
 import os, sys, json, ssl, tempfile, threading, time, base64, urllib.request, urllib.error
 D = tempfile.mkdtemp()
-os.environ.update(REC_DIR=D, NVR_DB=D + "/nvr.db", POC_NO_DIGEST="1", NVR_USER="admin", NVR_PASSWORD="pw")
+os.environ.update(REC_DIR=D, NVR_DB=D + "/nvr.db", POC_NO_DIGEST="1", NVR_USER="admin", NVR_PASSWORD="pw",
+                   BROWSER_NATIVE_PASSTHROUGH="0")
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import pwa, conf
 from cryptography.hazmat.primitives import hashes, serialization as S
@@ -66,7 +67,17 @@ def get(url, **kw):
 for base, tls_on in (("http://127.0.0.1:%d" % hp, False), ("https://127.0.0.1:%d" % sp, True)):
     st, ct, b = get(base + "/app/"); assert st == 200 and b"app.js" in b, (base, st)
     assert get(base + "/app/app.js")[0] == 200 and get(base + "/app/style.css")[0] == 200 and get(base + "/app/icon-192.png")[0] == 200
-    cfg = json.loads(get(base + "/app/config.json")[2]); assert cfg["https"] is tls_on, cfg
+    cfg = json.loads(get(base + "/app/config.json")[2]); assert cfg["https"] is tls_on and not cfg["native_video_passthrough"], cfg
+    ui_cfg = get(base + "/ui/config.js")[2].decode()
+    prefix = "window.CATVISION_CONFIG = "
+    assert ui_cfg.startswith(prefix) and ui_cfg.endswith(";")
+    assert json.loads(ui_cfg[len(prefix):-1]) == {"native_video_passthrough": False}
+    os.environ["BROWSER_NATIVE_PASSTHROUGH"] = "1"
+    cfg = json.loads(get(base + "/app/config.json")[2]); assert cfg["native_video_passthrough"] is True, cfg
+    ui_cfg = get(base + "/ui/config.js")[2].decode()
+    assert ui_cfg.startswith(prefix) and ui_cfg.endswith(";")
+    assert json.loads(ui_cfg[len(prefix):-1]) == {"native_video_passthrough": True}
+    os.environ["BROWSER_NATIVE_PASSTHROUGH"] = "0"
     st, ct, b = get(base + "/app/manifest.webmanifest")
     assert (st == 200 and "manifest+json" in ct and json.loads(b)["start_url"] == "/app/") if tls_on else st == 404, (base, st)
     st, ct, b = get(base + "/app/sw.js"); assert (st == 200 and "javascript" in ct) if tls_on else st == 404, (base, st)

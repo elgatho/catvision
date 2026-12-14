@@ -638,10 +638,11 @@ function Backup() {
 
 // ---------- live view ----------
 const MS = window.ManagedMediaSource || window.MediaSource;
-const NATIVE_VIDEO_PASSTHROUGH = new URLSearchParams(location.search).get("nativeVideo") === "1";
+const NATIVE_VIDEO_PASSTHROUGH = new URLSearchParams(location.search).get("nativeVideo") === "1" ||
+  (window.CATVISION_CONFIG && window.CATVISION_CONFIG.native_video_passthrough === true);
 const WSURL = (n, audio, transcode = false) => (location.protocol === "https:" ? "wss://" + location.hostname + ":7682/" : "ws://" + location.hostname + ":7681/") + n + "?fmp4=1" + (audio ? "&audio=1" : "") + (transcode ? "&transcode=1" : "");
 
-// Add ?nativeVideo=1 to opt into camera-codec passthrough; transcode remains the default.
+// BROWSER_NATIVE_PASSTHROUGH enables camera-codec passthrough; ?nativeVideo=1 is a per-browser override.
 function Player({n, active, onState, url: wsUrl, live = true, audio = false}) {
   const vr = useRef(null);
   useEffect(() => {

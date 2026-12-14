@@ -43,7 +43,7 @@ Open `http://<host>:8080/ui/`. On first start CATvision asks you to **create the
 
 Then add cameras under *Camera management* (RTSP main/sub stream URLs, ONVIF or ISAPI protocol), and set up the rest in the panel. Recordings are stored in the `./data` volume, extra recording disks can be mounted as `/disks/<name>`.
 
-Optional environment variables (see `deploy/docker-compose.yml`): `TZ`, `NVR_USER`/`NVR_PASSWORD` (one-time headless seeding of the first account only), `REC_SEG`, `KEEP_DAYS`, `MOTION_ONLY`.
+Optional environment variables (see `deploy/docker-compose.yml`): `TZ`, `NVR_USER`/`NVR_PASSWORD` (one-time headless seeding of the first account only), `REC_SEG`, `KEEP_DAYS`, `MOTION_ONLY`, `BROWSER_NATIVE_PASSTHROUGH`. Set `BROWSER_NATIVE_PASSTHROUGH=1` to enable native camera-codec passthrough in browser live streams; it is disabled by default. `?nativeVideo=1` remains available as a per-browser override.
 
 Ports: `8080` HTTP (UI, ISAPI), `8443` HTTPS, `7681/7682` WebSocket streaming, `8000` SDK, `5060/udp` SIP.
 

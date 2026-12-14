@@ -104,7 +104,7 @@ async function act(what, busy, ok) {
 
 // ---------- odsluch: fMP4 (video+audio) przez WebSocket + MSE, jak w UI NVR (porty 7681 ws / 7682 wss) ----------
 const MS = window.ManagedMediaSource || window.MediaSource;
-const NATIVE_VIDEO_PASSTHROUGH = new URLSearchParams(location.search).get("nativeVideo") === "1";
+let NATIVE_VIDEO_PASSTHROUGH = new URLSearchParams(location.search).get("nativeVideo") === "1";
 function livePlay(box, cam) {
   if (!MS) return null;
   const v = document.createElement('video'); v.autoplay = true; v.playsInline = true; v.setAttribute('playsinline', '');
@@ -247,7 +247,11 @@ async function start() {
 }
 
 async function boot() {
-  try { const c = await fetch('/app/config.json').then(r => r.json()); state.https = !!c.https && window.isSecureContext; state.httpsPort = c.https_port; } catch (e) {}
+  try {
+    const c = await fetch('/app/config.json').then(r => r.json());
+    state.https = !!c.https && window.isSecureContext; state.httpsPort = c.https_port;
+    NATIVE_VIDEO_PASSTHROUGH = NATIVE_VIDEO_PASSTHROUGH || c.native_video_passthrough === true;
+  } catch (e) {}
   if (state.https) {   // manifest i SW tylko przez HTTPS => bez HTTPS przegladarka nie zaproponuje instalacji
     document.head.appendChild(Object.assign(document.createElement('link'), {rel: 'manifest', href: '/app/manifest.webmanifest'}));
     if ('serviceWorker' in navigator) {
