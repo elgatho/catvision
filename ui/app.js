@@ -170,6 +170,17 @@ function CamList({me}) {
   </div>`;
 }
 
+function ServerSettings() {
+  const [f, setF] = useState(null), [msg, setMsg] = useState("");
+  useEffect(() => { api("/poc/server").then(setF, e => setMsg(e.message)); }, []);
+  if (!f) return html`<div class="soon">${msg || "Loading…"}</div>`;
+  const save = async () => { try { setF(await api("/poc/server", {method: "POST", body: JSON.stringify(f)})); setMsg("Saved. Reload the live view pages (F5) to apply."); } catch (e) { setMsg("Failed: " + e.message); } };
+  return html`<div class="card" style="max-width:560px"><div class="t">Server settings</div>
+    <label><input type="checkbox" checked=${f.browser_native_passthrough} onChange=${e => setF({...f, browser_native_passthrough: e.target.checked})}/> Live view in browser: use the camera codec directly (H.264/H.265, no transcoding)</label>
+    <div class="s">Lower CPU load and best quality. If the browser can't play the codec (e.g. H.265 in some browsers), it automatically falls back to transcoding. Off = always transcode to H.264. Per-browser override: add <code>?nativeVideo=1</code> to the address.</div>
+    <div class="row"><button onClick=${save}>Save</button></div><div class="s">${msg}</div></div>`;
+}
+
 function Services({me}) {
   const [sub, setSub] = useState("Status");
   const [d] = usePoll(["/poc/status", "/poc/resources", "/poc/about"], 5000);
@@ -181,7 +192,7 @@ function Services({me}) {
     const f = () => api("/poc/logs?n=300&svc=" + encodeURIComponent(svc) + "&q=" + encodeURIComponent(q)).then(t => on && setLog(typeof t === "string" ? t : JSON.stringify(t)), () => {});
     f(); const i = setInterval(f, 4000); return () => { on = false; clearInterval(i); };
   }, [sub, svc, q]);
-  const subs = ["Status", "Resources", "Logs"].concat(me && me.level === "Administrator" ? ["Backup"] : []);
+  const subs = ["Status", "Resources", "Logs"].concat(me && me.level === "Administrator" ? ["Settings", "Backup"] : []);
   return html`<div><div class="evtabs">${subs.map(k => html`<a class=${sub === k ? "on" : ""} onClick=${() => setSub(k)}>${k}</a>`)}</div>
     ${sub === "Status" && html`<div class="grid">
       <div class="card"><div class="t">Device</div>${ab ? html`<div class="s">${ab.name}<br/>Serial ${ab.serial}<br/>Build ${ab.build} (${ab.built})<br/>Started ${ab.started}<br/>${ab.cams}/${ab.max_cams} cameras</div>` : "…"}</div>
@@ -197,6 +208,7 @@ function Services({me}) {
       <a href="/poc/logs/export?debug=1"><button>Export debug (ZIP + configuration)</button></a></div>
       <pre class="log">${log}</pre>
       <div class="s">Having a problem (camera doesn't play, Home Assistant or Hik-Connect shows nothing)? Use <b>Export debug</b>: you get one ZIP with <code>logs.txt</code> and <code>config.txt</code> (camera models, codecs, settings, which apps talk to this device). Passwords, tokens and cookies are masked; IP addresses are kept - check before posting. Then <a href="https://github.com/elgatho/catvision/issues/new" target="_blank" rel="noopener">report an issue on GitHub</a> and attach the ZIP and a short description of what you did and what you expected.</div></div>`}
+    ${sub === "Settings" && html`<${ServerSettings}/>`}
     ${sub === "Backup" && html`<${Backup}/>`}</div>`;
 }
 

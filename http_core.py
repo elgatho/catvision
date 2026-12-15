@@ -158,7 +158,8 @@ def _auth_xml(path):
 
 
 def browser_native_passthrough_enabled():
-    return os.environ.get("BROWSER_NATIVE_PASSTHROUGH", "0") == "1"
+    import serversettings
+    return serversettings.browser_native_passthrough()
 
 
 class H(BaseHTTPRequestHandler):
@@ -297,6 +298,11 @@ class H(BaseHTTPRequestHandler):
             import backup
             fn, data = backup.export(parse_qs(u.query).get("events") == ["1"], os.environ.get("NVR_BUILD", "dev"))
             return self._send(200, data, "application/gzip", {"Content-Disposition": 'attachment; filename="%s"' % fn})
+        if u.path == "/poc/server":
+            if self._level != auth.ADMIN:
+                return self._send(403, json.dumps({"error": "forbidden"}), "application/json")
+            import serversettings
+            return self._send(200, json.dumps(serversettings.get_config()), "application/json")
         if u.path == "/poc/ntp":
             if self._level != auth.ADMIN:
                 return self._send(403, json.dumps({"error": "forbidden"}), "application/json")
@@ -521,6 +527,15 @@ class H(BaseHTTPRequestHandler):
                 import traceback; traceback.print_exc()
                 return self._send(500, json.dumps({"error": "%s: %s" % (type(ex).__name__, ex)}), "application/json")
             return self._send(200, json.dumps(dict(mqttha.get_config(), ok=True)), "application/json")
+        if u.path == "/poc/server":
+            if self._level != auth.ADMIN:
+                return self._send(403, json.dumps({"error": "forbidden"}), "application/json")
+            import serversettings
+            try:
+                cfg = serversettings.set_config(json.loads(self.rfile.read(n) or b"{}"))
+            except Exception as ex:
+                return self._send(400, json.dumps({"error": str(ex)}), "application/json")
+            return self._send(200, json.dumps(cfg), "application/json")
         if u.path in ("/poc/ntp", "/poc/ntp/apply"):   # serwer NTP w NVR + wymuszenie serwera NTP w kamerach
             if self._level != auth.ADMIN:
                 return self._send(403, json.dumps({"error": "forbidden"}), "application/json")

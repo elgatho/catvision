@@ -4,7 +4,7 @@ import sys
 import unittest
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-from ws_stream import _codec_from_probe
+from codecstr import codec_from_probe as _codec_from_probe
 
 
 class CodecFromProbeTest(unittest.TestCase):
