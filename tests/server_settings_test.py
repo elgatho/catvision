@@ -9,5 +9,8 @@ os.environ["BROWSER_NATIVE_PASSTHROUGH"] = "1"
 assert serversettings.browser_native_passthrough() is True        # env = wartosc domyslna
 serversettings.set_config({"browser_native_passthrough": False})
 assert serversettings.browser_native_passthrough() is False       # zapis z panelu wygrywa
-assert serversettings.set_config({"x": 1, "browser_native_passthrough": True}) == {"browser_native_passthrough": True}
+assert serversettings.set_config({"x": 1, "browser_native_passthrough": True}) == {"browser_native_passthrough": True, "sdk_h264_passthrough": False}
+assert serversettings.sdk_h264_passthrough() is False             # eksperymentalne: domyslnie wylaczone
+serversettings.set_config({"sdk_h264_passthrough": True})
+assert serversettings.sdk_h264_passthrough() is True
 print("ok server settings")

@@ -219,10 +219,9 @@ def live_view(c, addr, f):
     def send_live():
         import sdk_live
         try:
-            codec = sdk_live.source_codec(cam, sub)
-            sdk_codec = sdk_live.output_codec(codec)
             hk = bytearray(STREAM[:64])
-            hk[30:32] = sdk_live.sdk_video_codec_field(sdk_codec)
+            if sdk_live.native_h264(cam, sub):     # tylko eksperymentalny passthrough H.264; H.265 zostaje bajt w bajt jak w nagraniu
+                hk[30:32] = sdk_live.sdk_video_codec_field("h264")
             if os.environ.get("SDK_AUDIO", "1") != "0":
                 hk[32:34] = int(os.environ.get("SDK_AUDIO_FMT", "0x7110"), 16).to_bytes(2, "little")
             c.sendall(bytes(hk)); n = 0
@@ -242,15 +241,14 @@ def live_view(c, addr, f):
             except OSError: return
             pos += n
         log(addr, "0x30000 koniec nagrania (%dB)" % pos)
-    codec = "unknown"
+    nat = ""
     if cam:
         try:
             import sdk_live
-            codec = sdk_live.source_codec(cam, sub)
-            if codec != sdk_live.output_codec(codec): codec = "h265 (transcoded)"
+            nat = " codec=h264(natywne, eksperymentalne)" if sdk_live.native_h264(cam, sub) else ""
         except Exception as e:
             log(addr, "0x30000 codec probe error: %r" % e)
-    log(addr, "0x30000 kanal=%s strumien=%s codec=%s -> %s" % (f[32:36].hex(), "SD(sub)" if sub else "HD(main)", codec, ("ZYWY z kamery %s" % cam["name"]) if cam else "nagranie %dB" % len(STREAM)))
+    log(addr, "0x30000 kanal=%s strumien=%s%s -> %s" % (f[32:36].hex(), "SD(sub)" if sub else "HD(main)", nat, ("ZYWY z kamery %s" % cam["name"]) if cam else "nagranie %dB" % len(STREAM)))
     th = threading.Thread(target=send, daemon=True); th.start()
     c.settimeout(120)
     try:

@@ -178,6 +178,8 @@ function ServerSettings() {
   return html`<div class="card" style="max-width:560px"><div class="t">Server settings</div>
     <label><input type="checkbox" checked=${f.browser_native_passthrough} onChange=${e => setF({...f, browser_native_passthrough: e.target.checked})}/> Live view in browser: use the camera codec directly (H.264/H.265, no transcoding)</label>
     <div class="s">Lower CPU load and best quality. If the browser can't play the codec (e.g. H.265 in some browsers), it automatically falls back to transcoding. Off = always transcode to H.264. Per-browser override: add <code>?nativeVideo=1</code> to the address.</div>
+    <label style="margin-top:12px;display:block"><input type="checkbox" checked=${f.sdk_h264_passthrough} onChange=${e => setF({...f, sdk_h264_passthrough: e.target.checked})}/> Hik-Connect / SDK live: send H.264 cameras natively (experimental)</label>
+    <div class="s">Off (default) = H.264 cameras are transcoded to H.265, which is the verified path with the Hik-Connect app. On = no transcoding (lower CPU, no start delay), but not verified with the app - if live view stops working, turn it off. Applies to newly opened live views.</div>
     <div class="row"><button onClick=${save}>Save</button></div><div class="s">${msg}</div></div>`;
 }
 

@@ -15,20 +15,13 @@ class Pkt:
 
 
 def split_nals(b):
-    out, pos, n = [], [], len(b)
-    i = 0
-    while i + 3 <= n:
-        if b[i:i + 3] == b"\x00\x00\x01":
-            pos.append((i, 3)); i += 3
-        elif i + 4 <= n and b[i:i + 4] == b"\x00\x00\x00\x01":
-            pos.append((i, 4)); i += 4
-        else:
-            i += 1
-    for j, (a, start) in enumerate(pos):
-        e = pos[j + 1][0] if j + 1 < len(pos) else n
-        x = b[a + start:e].rstrip(b"\x00")
-        if x:
-            out.append(x)
+    out, i, n = [], b.find(b"\x00\x00\x01"), len(b)
+    pos = []
+    while i >= 0:
+        pos.append(i); i = b.find(b"\x00\x00\x01", i + 3)
+    for a, e in zip(pos, pos[1:] + [n]):
+        x = b[a + 3:e].rstrip(b"\x00")   # rstrip zdejmuje tez zero z 4-bajtowego start code'u
+        if x: out.append(x)
     return out
 
 

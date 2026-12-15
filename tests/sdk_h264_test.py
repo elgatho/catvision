@@ -8,30 +8,27 @@ import sdk_live
 import tsrtp
 
 
-def test_h264_passthrough_is_opt_in():
-    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-    code = "import sdk_live; print(int(sdk_live.H264_PASSTHROUGH))"
-    for configured, expected in ((None, "0"), ("1", "1")):
-        env = os.environ.copy()
-        if configured is None:
-            env.pop("SDK_H264_PASSTHROUGH", None)
-        else:
-            env["SDK_H264_PASSTHROUGH"] = configured
-        result = subprocess.run(
-            [sys.executable, "-c", code],
-            cwd=root,
-            env=env,
-            capture_output=True,
-            text=True,
-            check=True,
-        )
-        assert result.stdout.strip() == expected, result.stdout
+def test_passthrough_is_opt_in_and_read_at_call_time():
+    import tempfile, conf, serversettings
+    os.environ.pop("SDK_H264_PASSTHROUGH", None)
+    old = conf.load, conf.save
+    store = {}
+    conf.load = lambda n, d=None: store.get(n, d)
+    conf.save = lambda n, o: store.__setitem__(n, o)
+    try:
+        assert sdk_live.passthrough_enabled() is False
+        assert sdk_live.native_h264({"id": 1}) is False      # bez sondy ffprobe, gdy wylaczone
+        serversettings.set_config({"sdk_h264_passthrough": True})
+        assert sdk_live.passthrough_enabled() is True       # zmiana z panelu bez restartu
+        sdk_live.source_codec = lambda cam, sub=True: (_ for _ in ()).throw(RuntimeError("probe"))
+        assert sdk_live.native_h264({"id": 1}) is False      # blad sondy -> transkodowanie
+    finally:
+        conf.load, conf.save = old
 
 
-def test_sdk_uses_transcode_by_default_and_native_when_opted_in():
-    assert sdk_live.output_codec("h264", passthrough=False) == "h265"
-    assert sdk_live.output_codec("h264", passthrough=True) == "h264"
-    assert sdk_live.output_codec("h265", passthrough=False) == "h265"
+def test_split_nals_three_and_four_byte_start_codes():
+    b = b"\x00\x00\x00\x01\x40\x01AA" + b"\x00\x00\x01\x42\x01BB" + b"\x00\x00\x00\x01\x26\x01CC"
+    assert tsrtp.split_nals(b) == [b"\x40\x01AA", b"\x42\x01BB", b"\x26\x01CC"]
 
 
 def test_h264_rtp_fragmentation_has_fu_a_indicator():
