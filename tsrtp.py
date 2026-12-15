@@ -15,19 +15,36 @@ class Pkt:
 
 
 def split_nals(b):
-    out, i, n = [], b.find(b"\x00\x00\x01"), len(b)
-    pos = []
-    while i >= 0:
-        pos.append(i); i = b.find(b"\x00\x00\x01", i + 3)
-    for a, e in zip(pos, pos[1:] + [n]):
-        x = b[a + 3:e].rstrip(b"\x00")
-        if x: out.append(x)
+    out, pos, n = [], [], len(b)
+    i = 0
+    while i + 3 <= n:
+        if b[i:i + 3] == b"\x00\x00\x01":
+            pos.append((i, 3)); i += 3
+        elif i + 4 <= n and b[i:i + 4] == b"\x00\x00\x00\x01":
+            pos.append((i, 4)); i += 4
+        else:
+            i += 1
+    for j, (a, start) in enumerate(pos):
+        e = pos[j + 1][0] if j + 1 < len(pos) else n
+        x = b[a + start:e].rstrip(b"\x00")
+        if x:
+            out.append(x)
     return out
 
 
-def packetize_nal(P, nal, ts, last):
+def packetize_nal(P, nal, ts, last, codec="h265"):
     if len(nal) <= MTU:
         return [P.make(ts, last, nal)]
+    if codec == "h264":
+        t = nal[0] & 0x1F
+        hdr = bytes([nal[0] & 0xE0 | 28])
+        body, out, pos = nal[1:], [], 0
+        while pos < len(body):
+            ch = body[pos:pos + MTU - 2]
+            fu = t | (0x80 if pos == 0 else 0) | (0x40 if pos + len(ch) >= len(body) else 0)
+            out.append(P.make(ts, last and pos + len(ch) >= len(body), hdr + bytes([fu]) + ch))
+            pos += len(ch)
+        return out
     t = (nal[0] >> 1) & 0x3F
     hdr = bytes([(nal[0] & 0x81) | (49 << 1), nal[1]])
     body, out, pos = nal[2:], [], 0
@@ -51,6 +68,7 @@ def run(url, emit, want_audio=True, stop=lambda: False):
     V, A = Pkt(96, 0x11223344), Pkt(97, 0x55667788)
     resp = urllib.request.urlopen(url, timeout=30)
     pmt, vpid, apid, bufs, started = None, None, None, {}, False
+    codec = None
     base = [None, 0]
 
     def pace(pts):
@@ -65,12 +83,13 @@ def run(url, emit, want_audio=True, stop=lambda: False):
         nonlocal started
         nals = split_nals(es)
         if not started:
-            if not any(16 <= (x[0] >> 1) & 0x3F <= 21 for x in nals): return
+            key = any((x[0] & 0x1F) == 5 for x in nals) if codec == "h264" else any(16 <= ((x[0] >> 1) & 0x3F) <= 21 for x in nals)
+            if not key: return
             started = True
-        nals = [x for x in nals if (x[0] >> 1) & 0x3F != 35]
+        nals = [x for x in nals if (x[0] >> 1) & 0x3F != 35] if codec == "h265" else nals
         pace(pts)
         for i, x in enumerate(nals):
-            for p in packetize_nal(V, x, pts, i == len(nals) - 1):
+            for p in packetize_nal(V, x, pts, i == len(nals) - 1, codec or "h265"):
                 emit(0, p)
 
     def audio(es, pts):
@@ -115,7 +134,10 @@ def run(url, emit, want_audio=True, stop=lambda: False):
                 j, end = 12 + ((q[10] & 0xF) << 8 | q[11]), 3 + sl - 4
                 while j + 5 <= end:
                     st, ep, il = q[j], ((q[j + 1] & 0x1F) << 8) | q[j + 2], ((q[j + 3] & 0xF) << 8) | q[j + 4]
-                    if st == 0x24: vpid = ep
+                    if st == 0x24:
+                        codec, vpid = "h265", ep
+                    elif st == 0x1b:
+                        codec, vpid = "h264", ep
                     elif st in (0x0F, 0x11): apid = ep
                     j += 5 + il
             elif pid in (vpid, apid) and pid is not None:
@@ -124,10 +146,10 @@ def run(url, emit, want_audio=True, stop=lambda: False):
 
 
 class H264Source(Exception):
-    """Zrodlo ma wideo H.264 (stream_type 0x1b) - sciezka SDK wymaga H.265, wiec trzeba transkodowac."""
+    """Zrodlo ma wideo H.264 (stream_type 0x1b); wskaźnik używany do przełączenia parsera RTP bez transkodowania."""
 
 
-def video_aus(url, stop=lambda: False, opener=None):
+def video_aus(url, stop=lambda: False, opener=None, detect_h264=True):
     """Generator (pts, es) - jedna jednostka dostepu wideo (PES) z MPEG-TS pod url (relay) lub z opener() (obiekt z read/close)."""
     resp = opener() if opener else urllib.request.urlopen(url, timeout=30)
     pmt = vpid = None
@@ -157,7 +179,9 @@ def video_aus(url, stop=lambda: False, opener=None):
                     while j + 5 <= end:
                         st, ep, il = q[j], ((q[j + 1] & 0x1F) << 8) | q[j + 2], ((q[j + 3] & 0xF) << 8) | q[j + 4]
                         if st == 0x24: vpid = ep
-                        elif st == 0x1b and vpid is None: raise H264Source()
+                        elif st == 0x1b and vpid is None:
+                            if detect_h264: raise H264Source()
+                            vpid = ep
                         j += 5 + il
                 elif pid == vpid and vpid is not None:
                     if pusi:
