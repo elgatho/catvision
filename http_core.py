@@ -157,6 +157,10 @@ def _auth_xml(path):
     return None
 
 
+def browser_native_passthrough_enabled():
+    return os.environ.get("BROWSER_NATIVE_PASSTHROUGH", "0") == "1"
+
+
 class H(BaseHTTPRequestHandler):
 
     def _send(self, code, body, ctype="application/xml; charset=UTF-8", extra=None):
@@ -984,6 +988,10 @@ class H(BaseHTTPRequestHandler):
         """Nowy interfejs: pliki z ui/ (index.html no-cache, vendor/ dlugo)."""
         base = os.path.join(os.path.dirname(os.path.abspath(__file__)), "ui")
         rel = p[3:].lstrip("/") or "index.html"
+        if rel == "config.js":
+            config = json.dumps({"native_video_passthrough": browser_native_passthrough_enabled()})
+            return self._send(200, "window.CATVISION_CONFIG = %s;" % config, "text/javascript",
+                              {"Cache-Control": "no-store"})
         full = os.path.realpath(os.path.join(base, rel))
         if not full.startswith(os.path.realpath(base) + os.sep) or not os.path.isfile(full):
             return self._send(404, "not found", "text/plain")
@@ -1002,7 +1010,9 @@ class H(BaseHTTPRequestHandler):
         rel = p[5:] or "index.html"
         if rel == "config.json":
             port = int((conf.load("tls.json", {}) or {}).get("port") or os.environ.get("HTTPS_PORT") or 8444)
-            return self._send(200, json.dumps({"https": tls_on, "https_port": port}), "application/json", {"Cache-Control": "no-store"})
+            config = {"https": tls_on, "https_port": port,
+                      "native_video_passthrough": browser_native_passthrough_enabled()}
+            return self._send(200, json.dumps(config), "application/json", {"Cache-Control": "no-store"})
         if rel in ("manifest.webmanifest", "sw.js") and not tls_on:
             return self._send(404, "HTTPS required", "text/plain")
         base = os.path.join(os.path.dirname(os.path.abspath(__file__)), "pwa")

@@ -104,29 +104,35 @@ async function act(what, busy, ok) {
 
 // ---------- odsluch: fMP4 (video+audio) przez WebSocket + MSE, jak w UI NVR (porty 7681 ws / 7682 wss) ----------
 const MS = window.ManagedMediaSource || window.MediaSource;
+let NATIVE_VIDEO_PASSTHROUGH = new URLSearchParams(location.search).get("nativeVideo") === "1";
 function livePlay(box, cam) {
   if (!MS) return null;
   const v = document.createElement('video'); v.autoplay = true; v.playsInline = true; v.setAttribute('playsinline', '');
   box.innerHTML = ''; box.appendChild(v);
-  let ws, ms, sb, url, q = [], dead = false, retry, last = Date.now();
-  const pump = () => { if (!sb || sb.updating || !q.length) return; try { sb.appendBuffer(q.shift()); } catch (e) { if (e.name === 'QuotaExceededError') q.length = 0; } };
+  let ws, ms, sb, url, q = [], dead = false, retry, last = Date.now(), transcode = !NATIVE_VIDEO_PASSTHROUGH;
+  const pump = () => { if (!sb || sb.updating || !q.length) return; try { sb.appendBuffer(q.shift()); } catch (e) { if (e.name === 'QuotaExceededError') q.length = 0; else fallbackToTranscode(); } };
   const tidy = () => { try {
     if (!sb || sb.updating || !v.buffered.length) return;
     const end = v.buffered.end(v.buffered.length - 1), st = v.buffered.start(0);
     if (end - v.currentTime > 4) v.currentTime = end - 1; else if (end - st > 12) sb.remove(st, end - 6);
   } catch (e) {} };
   const cleanup = () => { try { ws && (ws.onclose = null, ws.close()); } catch (e) {} try { url && URL.revokeObjectURL(url); } catch (e) {} v.removeAttribute('src'); v.load(); sb = ms = ws = url = null; q = []; };
+  const fallbackToTranscode = () => {
+    if (transcode) return;
+    transcode = true; cleanup(); connect();
+  };
   const connect = () => {
     if (dead) return; last = Date.now();
-    ws = new WebSocket((location.protocol === 'https:' ? 'wss://' + location.hostname + ':7682/' : 'ws://' + location.hostname + ':7681/') + (cam * 100 + 1) + '?fmp4=1&audio=1'); ws.binaryType = 'arraybuffer';
+    ws = new WebSocket((location.protocol === 'https:' ? 'wss://' + location.hostname + ':7682/' : 'ws://' + location.hostname + ':7681/') + (cam * 100 + 1) + '?fmp4=1&audio=1' + (transcode ? '&transcode=1' : '')); ws.binaryType = 'arraybuffer';
     ws.onmessage = (e) => {
       last = Date.now();
       if (typeof e.data === 'string') {
+        if (!MS.isTypeSupported('video/mp4; codecs="' + e.data + '"')) { fallbackToTranscode(); return; }
         ms = new MS(); url = URL.createObjectURL(ms); if (window.ManagedMediaSource) v.disableRemotePlayback = true; v.src = url;
         ms.addEventListener('sourceopen', () => { try {
           sb = ms.addSourceBuffer('video/mp4; codecs="' + e.data + '"'); try { sb.mode = 'sequence'; } catch (x) {}
           sb.addEventListener('updateend', () => { pump(); tidy(); }); pump();
-        } catch (x) {} }, {once: true});
+        } catch (x) { fallbackToTranscode(); } }, {once: true});
       } else { q.push(new Uint8Array(e.data)); if (q.length > 150) q.splice(0, 100); pump(); v.play().catch(() => {}); }
     };
     ws.onclose = () => { cleanup(); if (!dead) retry = setTimeout(connect, 3000); };
@@ -241,7 +247,11 @@ async function start() {
 }
 
 async function boot() {
-  try { const c = await fetch('/app/config.json').then(r => r.json()); state.https = !!c.https && window.isSecureContext; state.httpsPort = c.https_port; } catch (e) {}
+  try {
+    const c = await fetch('/app/config.json').then(r => r.json());
+    state.https = !!c.https && window.isSecureContext; state.httpsPort = c.https_port;
+    NATIVE_VIDEO_PASSTHROUGH = NATIVE_VIDEO_PASSTHROUGH || c.native_video_passthrough === true;
+  } catch (e) {}
   if (state.https) {   // manifest i SW tylko przez HTTPS => bez HTTPS przegladarka nie zaproponuje instalacji
     document.head.appendChild(Object.assign(document.createElement('link'), {rel: 'manifest', href: '/app/manifest.webmanifest'}));
     if ('serviceWorker' in navigator) {
