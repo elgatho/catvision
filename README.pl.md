@@ -15,7 +15,7 @@ Lekki, **samodzielnie hostowany rejestrator wideo (NVR) napisany w Pythonie**. �
 - **Wiele dysków** – każdy katalog w `/disks/<nazwa>` to osobny dysk; limit, minimalne wolne miejsce, nadpisywanie najstarszych, przypisanie kamery do dysku, „retencja ciągła” (pełne nagrania przez N godzin, potem tylko fragmenty ze zdarzeniami).
 - **Zdarzenia** – detekcja ruchu, alarmy z kamer, dziennik zdarzeń, obrazy ostatniego zdarzenia, powiadomienia e-mail (SMTP), harmonogramy i święta.
 - **Ustawienia obrazu** – parametry strumienia, OSD, maski prywatności, PTZ.
-- **Domofon** – integracja stacji drzwiowej przez SIP i ekran połączenia w PWA.
+- **Domofon** – integracja stacji drzwiowej przez SIP i [aplikacja PWA](#pwa-domofonu) (odbieranie, rozmowa, otwarcie drzwi).
 - **Home Assistant** – auto-discovery MQTT (sensory, kamery, obrazy zdarzeń, pomocnik powiadomień w `ha/event_push.yaml`) oraz endpoint ISAPI zgodny z `hikvision_next`.
 - **Zgodność z Hik-Connect** – emulacja protokołów ISAPI, ONVIF i SDK (port 8000), więc aplikacja mobilna widzi podgląd i nagrania.
 - **PWA na telefon** – instalowalna aplikacja z powiadomieniami Web Push.
@@ -46,6 +46,19 @@ Następnie dodaj kamery w *Camera management* (adresy RTSP strumienia głównego
 Opcjonalne zmienne środowiskowe (patrz `deploy/docker-compose.yml`): `TZ`, `NVR_USER`/`NVR_PASSWORD` (jednorazowe utworzenie pierwszego konta bez UI), `REC_SEG`, `KEEP_DAYS`, `MOTION_ONLY`.
 
 Porty: `8080` HTTP (UI, ISAPI), `8443` HTTPS, `7681/7682` WebSocket, `8000` SDK, `5060/udp` SIP.
+
+## PWA domofonu
+
+Mała, instalowalna aplikacja webowa do stacji drzwiowej jest pod adresem `https://<host>:8443/app/` (użyj HTTPS – przeglądarki pozwalają na mikrofon, dodanie do ekranu głównego i Web Push tylko w bezpiecznym kontekście; certyfikat ustawia się w panelu: *System → SSL*). Przeznaczona na ekran główny telefonu:
+
+- **Ekran połączenia** – podgląd z kamery domofonu. Powiadomienia Web Push otwierają go bezpośrednio po dzwonku (`/app/?cam=<id>`).
+- **Talk** – odebranie połączenia i rozmowa przez mikrofon telefonu (do stacji drzwiowej idzie G.711 µ-law) z podsłuchem na żywo; zakończenie rozmowy rozłącza połączenie.
+- **Furtka / kurier** – przycisk otwarcia furtki oraz „kurier” (odtwarza komunikat, po nim otwiera furtkę) – polecenia dla stacji drzwiowej.
+- **Otwarcie zamka przez Home Assistanta** – opcjonalny przycisk publikuje wiadomość MQTT (`catvision/pwa_lock/open`), którą podpinasz pod automatyzację HA (np. inteligentny zamek); CATvision nie przechowuje tokenu HA.
+- **Web Push** – powiadomienia o dzwonku z zapisem/wypisaniem i testem w aplikacji (klucze VAPID powstają przy pierwszym użyciu; `cryptography` jest w obrazie).
+- Logowanie kontem CATvision. Konto „viewer” widzi tylko podgląd; rozmawiać i otwierać drzwi/furtkę może tylko administrator.
+
+Samą stację drzwiową (SIP, zdarzenia ISAPI, polecenia `VideoIntercom`) konfiguruje się w panelu, zakładka *Intercom*.
 
 ## Zrzuty ekranu
 
