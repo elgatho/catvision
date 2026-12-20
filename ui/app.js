@@ -953,7 +953,7 @@ function Playback() {
       ${exp ? (sel[1] - sel[0] <= 3600 ? html`<a class="chip on" href=${exp} download>Export MP4 (${Math.round(sel[1] - sel[0])} s)</a>` : html`<span class="soon">Max 1 h</span>`) : html`<span class="soon">Mark a range to export it as MP4.</span>`}
     </div>
     <div class="pbbar evleg">${Object.keys(evTypes).length ? Object.keys(evTypes).map(k => html`<button class=${"chip" + (evf === k ? " on" : "")} title="Click to show only this event type" onClick=${() => setEvf(evf === k ? null : k)}><i class="evsw" style=${"background:" + evCol(k)}></i>${evName(k)} (${evTypes[k]})</button>`) : html`<span class="soon">No events this day.</span>`}${evf && html`<button class="chip" onClick=${() => setEvf(null)}>✕ All events</button>`}</div>
-    <div class="soon">Recording coverage in green, events colored by type (legend above; click a color to filter). Playback is transcoded to H.264; 2×/4× plays faster.</div>
+    <div class="soon">Recording coverage in green, events colored by type (legend above; click a color to filter). At 1× playback passes through H.264/H.265 when browser passthrough is enabled. Unsupported codecs and 2×/4× playback transcode to H.264.</div>
   </div>`;
 }
 

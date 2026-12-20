@@ -1,0 +1,83 @@
+import json
+import os
+import subprocess
+import sys
+import unittest
+from unittest.mock import Mock, patch
+
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+
+import playback
+import ws_stream
+
+
+class StreamPlaybackTest(unittest.TestCase):
+    def run_playback(self, codec, speed=1.0, transcode=False, probe_returncode=0, probe_error=None):
+        extra = (bytes([1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 120]).hex()
+                 if codec == "hevc" else "0142c01f")
+        probe_data = {"streams": [{
+            "codec_name": codec,
+            "extradata": "00000000: " + extra,
+        }]}
+        probe = Mock(returncode=probe_returncode, stdout=json.dumps(probe_data), stderr="probe error")
+        process = Mock()
+        process.stdout.read1.return_value = b""
+        with patch.object(playback, "parse_ts", return_value=100), \
+             patch.object(playback, "_rows", return_value=[("/recording/segment.mkv", 100, 110, 1)]), \
+             patch.object(ws_stream.subprocess, "run", return_value=probe) as ffprobe, \
+             patch.object(ws_stream.subprocess, "Popen", return_value=process) as popen, \
+             patch.object(ws_stream, "ws_send") as send, \
+             patch.object(ws_stream.threading, "Thread"):
+            if probe_error:
+                ffprobe.side_effect = probe_error
+            ws_stream.stream_playback(object(), 201, "start", speed, transcode)
+        return popen.call_args.args[0], send.call_args_list[0].args[1].decode(), ffprobe.call_count
+
+    def test_native_h264_and_hevc_playback_copy_video(self):
+        for codec, expected in (("h264", "avc1.42C01F"), ("hevc", "hvc1.1.0.L120")):
+            with self.subTest(codec=codec):
+                command, codec_header, probe_calls = self.run_playback(codec)
+                self.assertEqual(codec_header, expected)
+                self.assertEqual(command[command.index("-c:v") + 1], "copy")
+                self.assertIn("hvc1" if codec == "hevc" else "avc1", command)
+                self.assertNotIn("-vf", command)
+                self.assertEqual(probe_calls, 1)
+
+    def test_faster_playback_keeps_h264_transcode(self):
+        command, codec_header, probe_calls = self.run_playback("hevc", speed=2.0)
+        self.assertEqual(codec_header, "avc1.42C028")
+        self.assertEqual(command[command.index("-c:v") + 1], "libx264")
+        self.assertIn("-vf", command)
+        self.assertEqual(probe_calls, 0)
+
+    def test_transcode_request_keeps_h264_output(self):
+        command, codec_header, probe_calls = self.run_playback("h264", transcode=True)
+        self.assertEqual(codec_header, "avc1.42C028")
+        self.assertEqual(command[command.index("-c:v") + 1], "libx264")
+        self.assertEqual(probe_calls, 0)
+
+    def test_failed_probe_falls_back_to_transcoding(self):
+        command, codec_header, _ = self.run_playback("hevc", probe_returncode=1)
+        self.assertEqual(codec_header, "avc1.42C028")
+        self.assertEqual(command[command.index("-c:v") + 1], "libx264")
+
+    def test_probe_timeout_falls_back_to_transcoding(self):
+        error = subprocess.TimeoutExpired("ffprobe", 25)
+        command, codec_header, _ = self.run_playback("h264", probe_error=error)
+        self.assertEqual(codec_header, "avc1.42C028")
+        self.assertEqual(command[command.index("-c:v") + 1], "libx264")
+
+    def test_playback_query_passes_transcode_flag(self):
+        for query, transcode in (("", False), ("&transcode=1", True)):
+            with self.subTest(transcode=transcode):
+                sock = object()
+                with patch.object(ws_stream, "stream_playback") as stream:
+                    ws_stream.stream_fmp4(
+                        sock,
+                        "/201?fmp4=1&start=2026-01-01T00:00:00&speed=1" + query,
+                    )
+                stream.assert_called_once_with(sock, 201, "2026-01-01T00:00:00", 1.0, transcode)
+
+
+if __name__ == "__main__":
+    unittest.main()

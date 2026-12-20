@@ -89,7 +89,7 @@ def real_cam(ch):
     return c if c and c.get("ip") and c.get("user") and c.get("enabled", 1) else None
 
 
-def stream_playback(sock, n, start, speed=1.0):
+def stream_playback(sock, n, start, speed=1.0, transcode=True):
     import tempfile
     sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
     import playback
@@ -99,26 +99,49 @@ def stream_playback(sock, n, start, speed=1.0):
     if not segs:
         ws_send(sock, b"", 8); return
     off = max(0.0, t0 - segs[0][1])
+    native = not transcode and speed == 1.0
+    video_codec = "avc1.42C028"
+    if native:
+        ffprobe = os.environ.get("FFPROBE", "ffprobe")
+        try:
+            probe = subprocess.run([ffprobe, "-v", "error", "-select_streams", "v:0", "-show_data",
+                                    "-show_entries", "stream=codec_name,extradata", "-of", "json", segs[0][0]],
+                                   capture_output=True, text=True, timeout=25)
+            if probe.returncode:
+                raise RuntimeError("ffprobe failed: %s" % probe.stderr.strip())
+            video_codec = _codec_from_probe(probe.stdout)
+        except (OSError, subprocess.SubprocessError, RuntimeError, ValueError) as e:
+            print("ws_stream playback passthrough unavailable; transcoding: %s" % e, flush=True)
+            native = False
+
     lst = tempfile.NamedTemporaryFile("w", suffix=".txt", delete=False)
     for i, (pth, *_) in enumerate(segs):
         lst.write("file '%s'\n" % pth.replace("'", "'\\''"))
         if i == 0 and off > 0: lst.write("inpoint %.2f\n" % off)   # nie "-ss" przy concat: dekoder startuje bez klatki odniesienia (szary obraz, #22)
     lst.close()
-    cmd = [FFMPEG, "-loglevel", "error", "-readrate", "%g" % speed, "-readrate_initial_burst", "6", "-flags", "-output_corrupt", "-f", "concat", "-safe", "0", "-i", lst.name, "-an",
-           "-vf", "scale='min(1280,iw)':-2" + (",setpts=PTS/%g" % speed if speed != 1 else ""), "-c:v", "libx264", "-preset", "ultrafast", "-tune", "zerolatency",
-           "-profile:v", "baseline", "-level", "4.0", "-g", "40", "-bf", "0", "-pix_fmt", "yuv420p",
-           "-movflags", "frag_keyframe+empty_moov+default_base_moof", "-frag_duration", "100000", "-flush_packets", "1", "-f", "mp4", "-"]
-    p = subprocess.Popen(cmd, stdout=subprocess.PIPE)
-    ws_send(sock, b"avc1.42C028", 1)
-    threading.Thread(target=_drain, args=(sock,), daemon=True).start()
+    cmd = [FFMPEG, "-loglevel", "error", "-readrate", "%g" % speed, "-readrate_initial_burst", "6", "-flags", "-output_corrupt", "-f", "concat", "-safe", "0", "-i", lst.name, "-map", "0:v:0", "-an"]
+    if native:
+        tag = "hvc1" if video_codec.startswith("hvc1.") else "avc1"
+        cmd += ["-c:v", "copy", "-tag:v", tag]
+    else:
+        cmd += ["-vf", "scale='min(1280,iw)':-2" + (",setpts=PTS/%g" % speed if speed != 1 else ""),
+                "-c:v", "libx264", "-preset", "ultrafast", "-tune", "zerolatency",
+                "-profile:v", "baseline", "-level", "4.0", "-g", "40", "-bf", "0", "-pix_fmt", "yuv420p"]
+    cmd += ["-movflags", "frag_keyframe+empty_moov+default_base_moof", "-frag_duration", "100000", "-flush_packets", "1", "-f", "mp4", "-"]
+    p = None
     try:
+        p = subprocess.Popen(cmd, stdout=subprocess.PIPE)
+        ws_send(sock, video_codec.encode(), 1)
+        threading.Thread(target=_drain, args=(sock,), daemon=True).start()
         while True:
             d = p.stdout.read1(65536)
             if not d: break
             ws_send(sock, d)
         ws_send(sock, b"", 8)
     finally:
-        p.kill(); os.unlink(lst.name)
+        if p:
+            p.kill()
+        os.unlink(lst.name)
 
 
 def stream_fmp4(sock, path):
@@ -130,7 +153,7 @@ def stream_fmp4(sock, path):
     if q.get("start"):
         try: sp = max(0.5, min(8.0, float(q.get("speed", ["1"])[0])))
         except ValueError: sp = 1.0
-        return stream_playback(sock, n, q["start"][0], sp)
+        return stream_playback(sock, n, q["start"][0], sp, transcode)
     cam = real_cam(ch)
     if cam:
         from urllib.parse import quote
