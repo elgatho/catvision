@@ -80,7 +80,7 @@ Zobacz [SECURITY.md](SECURITY.md). Uruchamiaj w zaufanej sieci lokalnej i nie wy
 
 ## Wsparcie projektu
 
-Jeśli CATvision Ci się przydaje, możesz wesprzeć rozwój projektu na [Buy Me a Coffee](https://buymeacoffee.com/elgatho).
+Jeśli CATvision Ci się przydaje, możesz wesprzeć rozwój projektu na [Buy Me a Coffee](https://buymeacoffee.com/elgatho) lub przez [Revolut](https://revolut.me/krzyszr1v6).
 
 ## Licencja
 

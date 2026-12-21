@@ -183,7 +183,7 @@ const PAGES = [
         <li>Optionally enable <strong>MQTT</strong>, <strong>SMTP</strong>, <strong>NTP</strong>, and <strong>SSL</strong> for Home Assistant, email alerts, and the Intercom PWA.</li>
       </ol>
       <${Callout} kind="tip" title="Support CATvision">
-        If CATvision is useful to you, consider supporting its development on <a href="https://buymeacoffee.com/elgatho" target="_blank" rel="noopener noreferrer">Buy Me a Coffee</a>.
+        If CATvision is useful to you, consider supporting its development on <a href="https://buymeacoffee.com/elgatho" target="_blank" rel="noopener noreferrer">Buy Me a Coffee</a> or <a href="https://revolut.me/krzyszr1v6" target="_blank" rel="noopener noreferrer">Revolut</a>.
       <//>
     `,
   },
@@ -545,6 +545,7 @@ export function Manual({slug = "home"}) {
       </nav>
       <div style="margin-top:14px;padding-top:10px;border-top:1px solid var(--line);font-size:13px">
         <a class="wk-link" href="https://buymeacoffee.com/elgatho" target="_blank" rel="noopener noreferrer">☕ Buy Me a Coffee</a>
+        <a class="wk-link" href="https://revolut.me/krzyszr1v6" target="_blank" rel="noopener noreferrer">💳 Revolut</a>
       </div>
     </aside>
     <article class="wk-body">

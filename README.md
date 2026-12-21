@@ -90,7 +90,7 @@ Pure Python 3.11 standard library plus `cryptography` (Web Push) and `ffmpeg` fo
 
 ## Support the project
 
-If CATvision is useful to you, you can support its development on [Buy Me a Coffee](https://buymeacoffee.com/elgatho).
+If CATvision is useful to you, you can support its development on [Buy Me a Coffee](https://buymeacoffee.com/elgatho) or [Revolut](https://revolut.me/krzyszr1v6).
 
 ## License
 
