@@ -17,6 +17,7 @@ A self-hosted, lightweight **network video recorder (NVR) written in Python** th
 - **Video / image settings** – stream parameters, OSD, privacy masks, PTZ.
 - **Intercom** – SIP-based door-station integration and a [PWA call screen](#intercom-pwa) (answer, talk, open the door).
 - **Home Assistant** – MQTT auto-discovery (sensors, cameras, event images, push helper in `ha/event_push.yaml`) and a Hikvision-compatible ISAPI endpoint for `hikvision_next`.
+- **Hikvision SADP discovery** – scan the local L2 subnet (UDP multicast `239.255.255.250:37020`) to find cameras, add them quickly as ISAPI devices, activate inactive devices, change IP/mask/gateway/DHCP settings or reboot them. Available for administrators under **Camera management → Cameras → ＋ (*Add camera*) → SADP (Discovery)**.
 - **Hik-Connect compatible** – emulation of the ISAPI, ONVIF and SDK (port 8000) protocols so the mobile app can see live video and playback.
 - **Mobile PWA** – installable web app with Web Push notifications.
 - **Everything is configured in the web panel** – accounts, cameras, disks, SMTP, MQTT, TLS certificate. No passwords live in files or in the source code.

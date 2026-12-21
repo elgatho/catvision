@@ -17,6 +17,7 @@ Lekki, **samodzielnie hostowany rejestrator wideo (NVR) napisany w Pythonie**. �
 - **Ustawienia obrazu** – parametry strumienia, OSD, maski prywatności, PTZ.
 - **Domofon** – integracja stacji drzwiowej przez SIP i [aplikacja PWA](#pwa-domofonu) (odbieranie, rozmowa, otwarcie drzwi).
 - **Home Assistant** – auto-discovery MQTT (sensory, kamery, obrazy zdarzeń, pomocnik powiadomień w `ha/event_push.yaml`) oraz endpoint ISAPI zgodny z `hikvision_next`.
+- **Wykrywanie Hikvision SADP** – skanowanie lokalnej podsieci L2 (UDP multicast `239.255.255.250:37020`) w poszukiwaniu kamer, szybkie dodawanie jako urządzenia ISAPI, aktywacja nieaktywnych urządzeń, zmiana ustawień sieciowych (IP/maska/brama/DHCP) oraz restart. Dostępne dla administratora w: **Camera management → Cameras → ＋ (*Add camera*) → SADP (Discovery)**.
 - **Zgodność z Hik-Connect** – emulacja protokołów ISAPI, ONVIF i SDK (port 8000), więc aplikacja mobilna widzi podgląd i nagrania.
 - **PWA na telefon** – instalowalna aplikacja z powiadomieniami Web Push.
 - **Wszystko konfiguruje się w panelu WWW** – konta, kamery, dyski, SMTP, MQTT, certyfikat TLS. W plikach i kodzie nie ma żadnych haseł.
