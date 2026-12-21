@@ -1,0 +1,61 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 340" font-family="system-ui,-apple-system,Segoe UI,Roboto,sans-serif">
+  <defs>
+    <marker id="a2" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#00a3a3"/>
+    </marker>
+  </defs>
+  <rect width="880" height="340" rx="14" fill="#f3f6f6" stroke="#d8e2e3"/>
+  <text x="440" y="28" text-anchor="middle" font-size="14" font-weight="700" fill="#0f2f31">Docker Compose Ports &amp; Volume Mapping</text>
+
+  <!-- Host Ports -->
+  <rect x="28" y="54" width="235" height="256" rx="12" fill="#fff" stroke="#d8e2e3"/>
+  <text x="145" y="76" text-anchor="middle" font-size="11" font-weight="700" fill="#62767a" letter-spacing="0.8">DOCKER HOST PORTS</text>
+  <g font-size="11" fill="#0f2f31">
+    <rect x="44" y="92" width="203" height="28" rx="6" fill="#eaf5f5"/><text x="56" y="110" font-weight="600">8080/tcp</text><text x="235" y="110" text-anchor="end" fill="#51686c">Web UI · ISAPI</text>
+    <rect x="44" y="126" width="203" height="28" rx="6" fill="#eaf5f5"/><text x="56" y="144" font-weight="600">8443/tcp</text><text x="235" y="144" text-anchor="end" fill="#51686c">HTTPS · PWA</text>
+    <rect x="44" y="160" width="203" height="28" rx="6" fill="#fff4e0"/><text x="56" y="178" font-weight="600">554/tcp</text><text x="235" y="178" text-anchor="end" fill="#7a4e00">RTSP (HA Hikvision)</text>
+    <rect x="44" y="194" width="203" height="28" rx="6" fill="#eaf5f5"/><text x="56" y="212" font-weight="600">7681/7682</text><text x="235" y="212" text-anchor="end" fill="#51686c">WS / WSS video</text>
+    <rect x="44" y="228" width="203" height="28" rx="6" fill="#eaf5f5"/><text x="56" y="246" font-weight="600">8000/tcp</text><text x="235" y="246" text-anchor="end" fill="#51686c">Hikvision SDK</text>
+    <rect x="44" y="262" width="203" height="28" rx="6" fill="#f0f4ff"/><text x="56" y="280" font-weight="600">5060 · 123/udp</text><text x="235" y="280" text-anchor="end" fill="#46607d">SIP · NTP</text>
+  </g>
+
+  <!-- Container -->
+  <rect x="318" y="54" width="244" height="256" rx="12" fill="#0f2f31"/>
+  <text x="440" y="76" text-anchor="middle" font-size="11" font-weight="700" fill="#cfe6e6" letter-spacing="0.8">CATVISION CONTAINER</text>
+  <text x="440" y="93" text-anchor="middle" font-size="10" fill="#89b8ba">ghcr.io/elgatho/catvision:latest</text>
+  <g font-size="11" fill="#fff">
+    <rect x="336" y="106" width="208" height="24" rx="5" fill="#174447"/><text x="440" y="122" text-anchor="middle">:8080 HTTP + :8443 HTTPS</text>
+    <rect x="336" y="136" width="208" height="24" rx="5" fill="#174447"/><text x="440" y="152" text-anchor="middle">:7681 WS/RTSP + :7682 WSS</text>
+    <rect x="336" y="166" width="208" height="24" rx="5" fill="#174447"/><text x="440" y="182" text-anchor="middle">:8000 SDK · :5060 SIP · :123 NTP</text>
+  </g>
+  <line x1="336" y1="205" x2="544" y2="205" stroke="#2d676b"/>
+  <text x="440" y="224" text-anchor="middle" font-size="10" font-weight="700" fill="#9cc6c8">CONTAINER PATHS</text>
+  <rect x="336" y="234" width="208" height="28" rx="6" fill="#143a3d" stroke="#1fc4c4"/>
+  <text x="440" y="252" text-anchor="middle" font-size="11" font-weight="600" fill="#fff">/data</text>
+  <rect x="336" y="268" width="208" height="28" rx="6" fill="#143a3d" stroke="#f0a82a"/>
+  <text x="440" y="286" text-anchor="middle" font-size="11" font-weight="600" fill="#fff">/disks/hdd1, /disks/hdd2 …</text>
+
+  <!-- Host Volumes -->
+  <rect x="617" y="54" width="235" height="256" rx="12" fill="#fff" stroke="#d8e2e3"/>
+  <text x="734" y="76" text-anchor="middle" font-size="11" font-weight="700" fill="#62767a" letter-spacing="0.8">HOST STORAGE</text>
+  <rect x="633" y="96" width="203" height="86" rx="8" fill="#eaf5f5" stroke="#00a3a3"/>
+  <text x="647" y="116" font-size="12" font-weight="700" fill="#0f2f31">./data (Metadata)</text>
+  <text x="647" y="135" font-size="10" fill="#51686c">• nvr.db (cameras, users)</text>
+  <text x="647" y="150" font-size="10" fill="#51686c">• events.db, index.db</text>
+  <text x="647" y="165" font-size="10" fill="#51686c">• JSON configs, TLS, logs</text>
+
+  <rect x="633" y="198" width="203" height="92" rx="8" fill="#fff4e0" stroke="#d98a00"/>
+  <text x="647" y="218" font-size="12" font-weight="700" fill="#7a4e00">/mnt/nvr-hdd1 (Video)</text>
+  <text x="647" y="237" font-size="10" fill="#7a4e00">• Each folder under /disks/</text>
+  <text x="647" y="252" font-size="10" fill="#7a4e00">  appears as a separate disk</text>
+  <text x="647" y="267" font-size="10" fill="#7a4e00">• Configure quotas &amp; retention</text>
+  <text x="647" y="281" font-size="10" fill="#7a4e00">  in System › Storage</text>
+
+  <!-- Arrows -->
+  <line x1="263" y1="106" x2="316" y2="118" stroke="#00a3a3" stroke-width="2" marker-end="url(#a2)"/>
+  <line x1="263" y1="174" x2="316" y2="148" stroke="#d98a00" stroke-width="2" marker-end="url(#a2)"/>
+  <line x1="263" y1="242" x2="316" y2="178" stroke="#00a3a3" stroke-width="2" marker-end="url(#a2)"/>
+
+  <line x1="562" y1="248" x2="631" y2="145" stroke="#00a3a3" stroke-width="2" marker-end="url(#a2)"/>
+  <line x1="562" y1="282" x2="631" y2="246" stroke="#d98a00" stroke-width="2" marker-end="url(#a2)"/>
+</svg>

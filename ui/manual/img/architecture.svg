@@ -1,0 +1,106 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 390" font-family="system-ui,-apple-system,Segoe UI,Roboto,sans-serif">
+  <defs>
+    <marker id="arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#00a3a3"/>
+    </marker>
+    <marker id="arrM" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#62767a"/>
+    </marker>
+  </defs>
+  <rect width="880" height="390" rx="14" fill="#f3f6f6" stroke="#d8e2e3"/>
+  <text x="440" y="28" text-anchor="middle" font-size="14" font-weight="700" fill="#0f2f31">CATvision Architecture — From Cameras to Clients</text>
+
+  <!-- Left column: Cameras -->
+  <rect x="24" y="54" width="175" height="270" rx="12" fill="#fff" stroke="#d8e2e3"/>
+  <text x="111" y="78" text-anchor="middle" font-size="11" font-weight="700" fill="#62767a" letter-spacing="0.8">CAMERAS (LAN)</text>
+  <rect x="40" y="94" width="143" height="44" rx="8" fill="#eaf5f5" stroke="#00a3a3"/>
+  <text x="111" y="114" text-anchor="middle" font-size="12" font-weight="600" fill="#0f2f31">IP Cameras</text>
+  <text x="111" y="129" text-anchor="middle" font-size="10" fill="#51686c">RTSP 554 · H.264 / H.265</text>
+
+  <rect x="40" y="150" width="143" height="44" rx="8" fill="#eaf5f5" stroke="#00a3a3"/>
+  <text x="111" y="170" text-anchor="middle" font-size="12" font-weight="600" fill="#0f2f31">ONVIF / ISAPI</text>
+  <text x="111" y="185" text-anchor="middle" font-size="10" fill="#51686c">Events · PTZ · OSD · Image</text>
+
+  <rect x="40" y="206" width="143" height="44" rx="8" fill="#eaf5f5" stroke="#00a3a3"/>
+  <text x="111" y="226" text-anchor="middle" font-size="12" font-weight="600" fill="#0f2f31">Door Station</text>
+  <text x="111" y="241" text-anchor="middle" font-size="10" fill="#51686c">SIP 5060 · Door / Audio</text>
+
+  <rect x="40" y="262" width="143" height="44" rx="8" fill="#f7fafa" stroke="#b9c9cb" stroke-dasharray="4 3"/>
+  <text x="111" y="282" text-anchor="middle" font-size="12" font-weight="600" fill="#0f2f31">SADP Discovery</text>
+  <text x="111" y="297" text-anchor="middle" font-size="10" fill="#51686c">UDP 239.255.255.250:37020</text>
+
+  <!-- Center: CATvision container -->
+  <rect x="255" y="48" width="370" height="240" rx="14" fill="#0f2f31" stroke="#0f2f31"/>
+  <text x="440" y="72" text-anchor="middle" font-size="12" font-weight="700" fill="#cfe6e6" letter-spacing="0.8">CATVISION CONTAINER (aio.py supervisor)</text>
+
+  <!-- Internal services grid -->
+  <rect x="275" y="90" width="104" height="52" rx="8" fill="#174447" stroke="#1fc4c4"/>
+  <text x="327" y="112" text-anchor="middle" font-size="12" font-weight="700" fill="#fff">relay.py</text>
+  <text x="327" y="129" text-anchor="middle" font-size="10" fill="#bfe6e6">RTSP fan-out :9100</text>
+
+  <rect x="388" y="90" width="104" height="52" rx="8" fill="#174447" stroke="#1fc4c4"/>
+  <text x="440" y="112" text-anchor="middle" font-size="12" font-weight="700" fill="#fff">isapi_server.py</text>
+  <text x="440" y="129" text-anchor="middle" font-size="10" fill="#bfe6e6">UI · API · ISAPI :8080</text>
+
+  <rect x="501" y="90" width="104" height="52" rx="8" fill="#174447" stroke="#1fc4c4"/>
+  <text x="553" y="112" text-anchor="middle" font-size="12" font-weight="700" fill="#fff">ws_stream.py</text>
+  <text x="553" y="129" text-anchor="middle" font-size="10" fill="#bfe6e6">WS/RTSP :7681/:7682</text>
+
+  <rect x="275" y="156" width="104" height="52" rx="8" fill="#174447" stroke="#1fc4c4"/>
+  <text x="327" y="178" text-anchor="middle" font-size="12" font-weight="700" fill="#fff">recorder.py</text>
+  <text x="327" y="195" text-anchor="middle" font-size="10" fill="#bfe6e6">.mkv segments</text>
+
+  <rect x="388" y="156" width="104" height="52" rx="8" fill="#174447" stroke="#1fc4c4"/>
+  <text x="440" y="178" text-anchor="middle" font-size="12" font-weight="700" fill="#fff">motion.py</text>
+  <text x="440" y="195" text-anchor="middle" font-size="10" fill="#bfe6e6">Motion detection</text>
+
+  <rect x="501" y="156" width="104" height="52" rx="8" fill="#174447" stroke="#1fc4c4"/>
+  <text x="553" y="178" text-anchor="middle" font-size="12" font-weight="700" fill="#fff">sdk_server.py</text>
+  <text x="553" y="195" text-anchor="middle" font-size="10" fill="#bfe6e6">SDK :8000</text>
+
+  <!-- Supporting daemons bar -->
+  <rect x="275" y="222" width="330" height="46" rx="8" fill="#113639" stroke="#2d676b"/>
+  <text x="440" y="241" text-anchor="middle" font-size="11" font-weight="600" fill="#cfe6e6">Built-in Helpers (inside API process)</text>
+  <text x="440" y="257" text-anchor="middle" font-size="10" fill="#9cc6c8">SIP :5060/udp · NTP :123/udp · MQTT Client · SMTP Mailer · TLS · SADP</text>
+
+  <!-- Bottom: Storage -->
+  <rect x="255" y="310" width="370" height="60" rx="12" fill="#fff" stroke="#d8e2e3"/>
+  <text x="440" y="332" text-anchor="middle" font-size="11" font-weight="700" fill="#62767a" letter-spacing="0.8">PERSISTENT VOLUMES</text>
+  <rect x="275" y="340" width="160" height="22" rx="5" fill="#eaf5f5" stroke="#00a3a3"/>
+  <text x="355" y="355" text-anchor="middle" font-size="10" font-weight="600" fill="#0f2f31">/data (DB, config, TLS, logs)</text>
+  <rect x="445" y="340" width="160" height="22" rx="5" fill="#fff4e0" stroke="#d98a00"/>
+  <text x="525" y="355" text-anchor="middle" font-size="10" font-weight="600" fill="#7a4e00">/disks/&lt;name&gt; (recordings)</text>
+
+  <!-- Right column: Clients -->
+  <rect x="681" y="54" width="175" height="270" rx="12" fill="#fff" stroke="#d8e2e3"/>
+  <text x="768" y="78" text-anchor="middle" font-size="11" font-weight="700" fill="#62767a" letter-spacing="0.8">CLIENTS &amp; APPS</text>
+
+  <rect x="697" y="94" width="143" height="44" rx="8" fill="#eaf5f5" stroke="#00a3a3"/>
+  <text x="768" y="114" text-anchor="middle" font-size="12" font-weight="600" fill="#0f2f31">Web Panel (/ui/)</text>
+  <text x="768" y="129" text-anchor="middle" font-size="10" fill="#51686c">HTTP :8080 · HTTPS :8443</text>
+
+  <rect x="697" y="150" width="143" height="44" rx="8" fill="#eaf5f5" stroke="#00a3a3"/>
+  <text x="768" y="170" text-anchor="middle" font-size="12" font-weight="600" fill="#0f2f31">Intercom PWA (/app/)</text>
+  <text x="768" y="185" text-anchor="middle" font-size="10" fill="#51686c">HTTPS · Mic · Web Push</text>
+
+  <rect x="697" y="206" width="143" height="44" rx="8" fill="#f0f4ff" stroke="#2e86de"/>
+  <text x="768" y="226" text-anchor="middle" font-size="12" font-weight="600" fill="#0f2f31">Home Assistant</text>
+  <text x="768" y="241" text-anchor="middle" font-size="10" fill="#46607d">hikvision_next · MQTT</text>
+
+  <rect x="697" y="262" width="143" height="44" rx="8" fill="#f0f4ff" stroke="#2e86de"/>
+  <text x="768" y="282" text-anchor="middle" font-size="12" font-weight="600" fill="#0f2f31">Hik-Connect / SDK</text>
+  <text x="768" y="297" text-anchor="middle" font-size="10" fill="#46607d">TCP :8000 · RTSP :554</text>
+
+  <!-- Connectors -->
+  <line x1="199" y1="116" x2="253" y2="116" stroke="#00a3a3" stroke-width="2" marker-end="url(#arr)"/>
+  <line x1="199" y1="172" x2="253" y2="172" stroke="#00a3a3" stroke-width="2" marker-end="url(#arr)"/>
+  <line x1="199" y1="228" x2="253" y2="236" stroke="#00a3a3" stroke-width="2" marker-end="url(#arr)"/>
+  <line x1="199" y1="284" x2="253" y2="256" stroke="#62767a" stroke-width="1.6" stroke-dasharray="4 3" marker-end="url(#arrM)"/>
+
+  <line x1="627" y1="116" x2="679" y2="116" stroke="#00a3a3" stroke-width="2" marker-end="url(#arr)"/>
+  <line x1="627" y1="172" x2="679" y2="172" stroke="#00a3a3" stroke-width="2" marker-end="url(#arr)"/>
+  <line x1="627" y1="228" x2="679" y2="228" stroke="#00a3a3" stroke-width="2" marker-end="url(#arr)"/>
+  <line x1="627" y1="248" x2="679" y2="284" stroke="#00a3a3" stroke-width="2" marker-end="url(#arr)"/>
+
+  <line x1="440" y1="288" x2="440" y2="308" stroke="#00a3a3" stroke-width="2" marker-end="url(#arr)" marker-start="url(#arr)"/>
+</svg>

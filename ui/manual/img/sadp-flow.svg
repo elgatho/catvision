@@ -1,0 +1,62 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 280" font-family="system-ui,-apple-system,Segoe UI,Roboto,sans-serif">
+  <defs>
+    <marker id="as" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#00a3a3"/>
+    </marker>
+  </defs>
+  <rect width="880" height="280" rx="14" fill="#f3f6f6" stroke="#d8e2e3"/>
+  <text x="440" y="28" text-anchor="middle" font-size="14" font-weight="700" fill="#0f2f31">Hikvision SADP Discovery Workflow (Admin Only)</text>
+
+  <!-- Step 1 -->
+  <rect x="28" y="64" width="186" height="148" rx="12" fill="#fff" stroke="#00a3a3" stroke-width="1.8"/>
+  <circle cx="52" cy="88" r="13" fill="#00a3a3"/>
+  <text x="52" y="92" text-anchor="middle" font-size="12" font-weight="700" fill="#fff">1</text>
+  <text x="72" y="92" font-size="12" font-weight="700" fill="#0f2f31">Scan LAN</text>
+  <text x="42" y="122" font-size="10.5" fill="#51686c">Open Camera management</text>
+  <text x="42" y="138" font-size="10.5" fill="#51686c">→ Cameras → ＋ →</text>
+  <text x="42" y="154" font-size="10.5" font-weight="700" fill="#007f80">SADP (Discovery)</text>
+  <rect x="42" y="168" width="158" height="30" rx="6" fill="#eaf5f5"/>
+  <text x="121" y="187" text-anchor="middle" font-size="9.5" fill="#0f2f31">UDP 239.255.255.250:37020</text>
+
+  <!-- Step 2 -->
+  <rect x="242" y="64" width="186" height="148" rx="12" fill="#fff" stroke="#d8e2e3" stroke-width="1.5"/>
+  <circle cx="266" cy="88" r="13" fill="#00a3a3"/>
+  <text x="266" y="92" text-anchor="middle" font-size="12" font-weight="700" fill="#fff">2</text>
+  <text x="286" y="92" font-size="12" font-weight="700" fill="#0f2f31">Review Devices</text>
+  <rect x="256" y="112" width="158" height="24" rx="5" fill="#eaf5f5"/>
+  <text x="264" y="128" font-size="10" fill="#0f2f31">● Cam A · 192.168.1.50</text>
+  <text x="406" y="128" text-anchor="end" font-size="9" fill="#1a9d55" font-weight="700">Active</text>
+  <rect x="256" y="142" width="158" height="24" rx="5" fill="#fff4e0"/>
+  <text x="264" y="158" font-size="10" fill="#7a4e00">● Cam B · 192.168.1.64</text>
+  <text x="406" y="158" text-anchor="end" font-size="9" fill="#d98a00" font-weight="700">New</text>
+  <text x="256" y="190" font-size="10" fill="#62767a">MAC deduplicated, model &amp; FW</text>
+  <text x="256" y="203" font-size="10" fill="#62767a">shown per discovered camera.</text>
+
+  <!-- Step 3 -->
+  <rect x="456" y="64" width="186" height="148" rx="12" fill="#fff" stroke="#d8e2e3" stroke-width="1.5"/>
+  <circle cx="480" cy="88" r="13" fill="#00a3a3"/>
+  <text x="480" y="92" text-anchor="middle" font-size="12" font-weight="700" fill="#fff">3</text>
+  <text x="500" y="92" font-size="12" font-weight="700" fill="#0f2f31">Configure</text>
+  <rect x="470" y="112" width="158" height="22" rx="5" fill="#f3f6f6"/><text x="480" y="127" font-size="10" fill="#1b2a2a">• Activate inactive camera</text>
+  <rect x="470" y="140" width="158" height="22" rx="5" fill="#f3f6f6"/><text x="480" y="155" font-size="10" fill="#1b2a2a">• Set IP / mask / gateway</text>
+  <rect x="470" y="168" width="158" height="22" rx="5" fill="#f3f6f6"/><text x="480" y="183" font-size="10" fill="#1b2a2a">• Toggle DHCP or Reboot</text>
+
+  <!-- Step 4 -->
+  <rect x="670" y="64" width="182" height="148" rx="12" fill="#0f2f31"/>
+  <circle cx="694" cy="88" r="13" fill="#1fc4c4"/>
+  <text x="694" y="92" text-anchor="middle" font-size="12" font-weight="700" fill="#0f2f31">4</text>
+  <text x="714" y="92" font-size="12" font-weight="700" fill="#fff">Add to NVR</text>
+  <text x="686" y="124" font-size="10.5" fill="#cfe6e6">One-click import as an</text>
+  <text x="686" y="140" font-size="10.5" fill="#cfe6e6">ISAPI camera in CATvision.</text>
+  <rect x="686" y="156" width="150" height="36" rx="8" fill="#174447" stroke="#1fc4c4"/>
+  <text x="761" y="178" text-anchor="middle" font-size="10" font-weight="600" fill="#fff">Auto-probes caps &amp; NTP</text>
+
+  <!-- Arrows -->
+  <line x1="214" y1="138" x2="240" y2="138" stroke="#00a3a3" stroke-width="2" marker-end="url(#as)"/>
+  <line x1="428" y1="138" x2="454" y2="138" stroke="#00a3a3" stroke-width="2" marker-end="url(#as)"/>
+  <line x1="642" y1="138" x2="668" y2="138" stroke="#00a3a3" stroke-width="2" marker-end="url(#as)"/>
+
+  <!-- Footnote -->
+  <rect x="28" y="228" width="824" height="34" rx="8" fill="#fff4e0" stroke="#f0d295"/>
+  <text x="440" y="249" text-anchor="middle" font-size="11" fill="#7a4e00">Note: Multicast discovery works best on the same Layer-2 LAN (e.g. own macvlan/host network). Passwords are masked in logs automatically.</text>
+</svg>

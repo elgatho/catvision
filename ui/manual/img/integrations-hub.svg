@@ -1,0 +1,52 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 320" font-family="system-ui,-apple-system,Segoe UI,Roboto,sans-serif">
+  <defs>
+    <marker id="ah" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#00a3a3"/>
+    </marker>
+  </defs>
+  <rect width="880" height="320" rx="14" fill="#f3f6f6" stroke="#d8e2e3"/>
+  <text x="440" y="28" text-anchor="middle" font-size="14" font-weight="700" fill="#0f2f31">Integrations &amp; System Services Ecosystem</text>
+
+  <!-- Center Hub -->
+  <rect x="330" y="106" width="220" height="108" rx="16" fill="#0f2f31"/>
+  <text x="440" y="148" text-anchor="middle" font-size="18" font-weight="800" fill="#fff">CATvision</text>
+  <text x="440" y="170" text-anchor="middle" font-size="11" fill="#1fc4c4">ISAPI · RTSP · SDK · MQTT</text>
+  <text x="440" y="188" text-anchor="middle" font-size="10" fill="#9cc6c8">Everything configured in Web UI</text>
+
+  <!-- Top Left: Home Assistant ISAPI -->
+  <rect x="34" y="54" width="220" height="82" rx="10" fill="#fff" stroke="#2e86de" stroke-width="1.5"/>
+  <text x="50" y="78" font-size="12" font-weight="700" fill="#0f2f31">Home Assistant (ISAPI)</text>
+  <text x="50" y="96" font-size="10.5" fill="#51686c">hikvision_next integration</text>
+  <text x="50" y="112" font-size="10" fill="#62767a">HTTP :8080 · RTSP :554 → :7681</text>
+  <text x="50" y="126" font-size="10" fill="#62767a">AlertStream + JPEG snapshots</text>
+
+  <!-- Bottom Left: MQTT -->
+  <rect x="34" y="184" width="220" height="82" rx="10" fill="#fff" stroke="#00a3a3" stroke-width="1.5"/>
+  <text x="50" y="208" font-size="12" font-weight="700" fill="#0f2f31">MQTT Broker</text>
+  <text x="50" y="226" font-size="10.5" fill="#51686c">HA auto-discovery entities</text>
+  <text x="50" y="242" font-size="10" fill="#62767a">Sensors, cameras, event images</text>
+  <text x="50" y="256" font-size="10" fill="#62767a">ha/event_push.yaml helper</text>
+
+  <!-- Top Right: Hik-Connect -->
+  <rect x="626" y="54" width="220" height="82" rx="10" fill="#fff" stroke="#2e86de" stroke-width="1.5"/>
+  <text x="642" y="78" font-size="12" font-weight="700" fill="#0f2f31">Hik-Connect / SDK</text>
+  <text x="642" y="96" font-size="10.5" fill="#51686c">TCP port 8000 emulation</text>
+  <text x="642" y="112" font-size="10" fill="#62767a">Live view &amp; timeline playback</text>
+  <text x="642" y="126" font-size="10" fill="#62767a">Optional H.264 passthrough</text>
+
+  <!-- Bottom Right: SMTP / NTP -->
+  <rect x="626" y="184" width="220" height="82" rx="10" fill="#fff" stroke="#d98a00" stroke-width="1.5"/>
+  <text x="642" y="208" font-size="12" font-weight="700" fill="#0f2f31">SMTP &amp; NTP Server</text>
+  <text x="642" y="226" font-size="10.5" fill="#51686c">Email alerts with snapshots</text>
+  <text x="642" y="242" font-size="10" fill="#62767a">Built-in SNTP on UDP :123</text>
+  <text x="642" y="256" font-size="10" fill="#62767a">Auto-syncs camera clocks &amp; TZ</text>
+
+  <!-- Connectors -->
+  <line x1="254" y1="95" x2="328" y2="140" stroke="#00a3a3" stroke-width="2" marker-end="url(#ah)" marker-start="url(#ah)"/>
+  <line x1="254" y1="225" x2="328" y2="180" stroke="#00a3a3" stroke-width="2" marker-end="url(#ah)" marker-start="url(#ah)"/>
+  <line x1="552" y1="140" x2="624" y2="95" stroke="#00a3a3" stroke-width="2" marker-end="url(#ah)" marker-start="url(#ah)"/>
+  <line x1="552" y1="180" x2="624" y2="225" stroke="#00a3a3" stroke-width="2" marker-end="url(#ah)" marker-start="url(#ah)"/>
+
+  <!-- Footer -->
+  <text x="440" y="298" text-anchor="middle" font-size="10.5" fill="#62767a">Also built in: Self-signed / custom TLS certificates (System › SSL) · Role-based users (Admin / Viewer) · Config backup &amp; restore</text>
+</svg>

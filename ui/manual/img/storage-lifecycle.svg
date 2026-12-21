@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 280" font-family="system-ui,-apple-system,Segoe UI,Roboto,sans-serif">
+  <rect width="880" height="280" rx="14" fill="#f3f6f6" stroke="#d8e2e3"/>
+  <text x="440" y="28" text-anchor="middle" font-size="14" font-weight="700" fill="#0f2f31">Multi-Disk Storage &amp; Retention Lifecycle</text>
+
+  <!-- Retention timeline bar -->
+  <rect x="44" y="64" width="792" height="58" rx="10" fill="#fff" stroke="#d8e2e3"/>
+  <text x="60" y="84" font-size="11" font-weight="700" fill="#62767a">AGE OF RECORDING SEGMENT</text>
+
+  <rect x="60" y="92" width="260" height="22" rx="4" fill="#1a9d55"/>
+  <text x="190" y="107" text-anchor="middle" font-size="10.5" font-weight="700" fill="#fff">Continuous window (last N hours)</text>
+
+  <rect x="326" y="92" width="260" height="22" rx="4" fill="#d98a00"/>
+  <text x="456" y="107" text-anchor="middle" font-size="10.5" font-weight="700" fill="#fff">Event-only segments kept</text>
+
+  <rect x="592" y="92" width="228" height="22" rx="4" fill="#d6403a"/>
+  <text x="706" y="107" text-anchor="middle" font-size="10.5" font-weight="700" fill="#fff">Oldest overwritten (quota / days)</text>
+
+  <!-- Three disks cards -->
+  <g transform="translate(44,148)">
+    <rect width="248" height="110" rx="10" fill="#fff" stroke="#00a3a3" stroke-width="1.5"/>
+    <text x="16" y="26" font-size="12" font-weight="700" fill="#0f2f31">/disks/hdd1</text>
+    <text x="232" y="26" text-anchor="end" font-size="10" font-weight="600" fill="#1a9d55">RW · OK</text>
+    <rect x="16" y="38" width="216" height="10" rx="5" fill="#e2ebeb"/>
+    <rect x="16" y="38" width="142" height="10" rx="5" fill="#00a3a3"/>
+    <text x="16" y="68" font-size="10.5" fill="#51686c">Assigned: Front Gate, Driveway</text>
+    <text x="16" y="84" font-size="10.5" fill="#51686c">Quota: 2 TB · Min free: 50 GB</text>
+    <text x="16" y="99" font-size="10" fill="#62767a">Overwrite oldest: enabled</text>
+  </g>
+
+  <g transform="translate(316,148)">
+    <rect width="248" height="110" rx="10" fill="#fff" stroke="#d8e2e3" stroke-width="1.5"/>
+    <text x="16" y="26" font-size="12" font-weight="700" fill="#0f2f31">/disks/hdd2</text>
+    <text x="232" y="26" text-anchor="end" font-size="10" font-weight="600" fill="#1a9d55">RW · OK</text>
+    <rect x="16" y="38" width="216" height="10" rx="5" fill="#e2ebeb"/>
+    <rect x="16" y="38" width="88" height="10" rx="5" fill="#00a3a3"/>
+    <text x="16" y="68" font-size="10.5" fill="#51686c">Assigned: Garden, Backyard PTZ</text>
+    <text x="16" y="84" font-size="10.5" fill="#51686c">Quota: 4 TB · Min free: 100 GB</text>
+    <text x="16" y="99" font-size="10" fill="#62767a">Continuous keep: 48 h</text>
+  </g>
+
+  <g transform="translate(588,148)">
+    <rect width="248" height="110" rx="10" fill="#fff" stroke="#d8e2e3" stroke-width="1.5"/>
+    <text x="16" y="26" font-size="12" font-weight="700" fill="#0f2f31">/data (Metadata)</text>
+    <text x="232" y="26" text-anchor="end" font-size="10" font-weight="600" fill="#007f80">Always mounted</text>
+    <text x="16" y="54" font-size="10.5" fill="#51686c">• SQLite DBs (auto-backed up)</text>
+    <text x="16" y="71" font-size="10.5" fill="#51686c">• Event snapshots &amp; faces</text>
+    <text x="16" y="88" font-size="10.5" fill="#51686c">• JSON configs, TLS, logs</text>
+  </g>
+</svg>

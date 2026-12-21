@@ -1,6 +1,7 @@
 import {h, render} from "preact";
 import {useState, useEffect, useRef, useErrorBoundary} from "preact/hooks";
 import htm from "htm";
+import {Manual} from "./manual.js";
 const html = htm.bind(h);
 
 // ---------- API ----------
@@ -1481,7 +1482,7 @@ function PrivacyCfg() {
     <div class="row"><button onClick=${() => setRs(v => v.slice(0, -1))}>Undo area</button><button onClick=${() => setRs([])}>Clear</button><button class="p" onClick=${save}>Save</button> <span class="s">${msg}</span></div>`}</div>`;
 }
 
-const TABS = [["system", "System"], ["live", "Live"], ["intercom", "Intercom"], ["ptz", "PTZ"], ["playback", "Playback"], ["events", "Events"], ["faces", "Faces"], ["eventcfg", "Event settings"]];
+const TABS = [["system", "System"], ["live", "Live"], ["intercom", "Intercom"], ["ptz", "PTZ"], ["playback", "Playback"], ["events", "Events"], ["faces", "Faces"], ["eventcfg", "Event settings"], ["manual", "Manual"]];
 function Soon({name}) { return html`<div><h1>${name}</h1><div class="soon">This section is coming in the next releases.</div></div>`; }
 
 
@@ -1627,6 +1628,7 @@ function NavTree({tab, sub, me}) {
         on: tab === "eventcfg" && (sub[0] || "Basic Event") === g && +(sub[1] || 0) === i}))),
       {n: "Faces", h: "#/faces", on: tab === "faces"},
       ...(adm ? [{n: "Recording schedule", h: "#/system/Schedule", on: tab === "system" && sub[0] === "Schedule"}] : [])]},
+    {k: "manual", n: "Manual", h: "#/manual"},
   ];
   const f = q.trim().toLowerCase(), m = x => x.toLowerCase().includes(f);
   const rows = tree.map(t => {
@@ -1654,7 +1656,7 @@ function Shell({onLogout, me, onRelogin}) {
       <div class="sp"></div>
       <a href="#/system" onClick=${async e => { e.preventDefault(); await api("/poc/logout", {method: "POST"}); onLogout(); }}>Log out</a>
     </nav>
-    <main class="main"><${Boundary} key=${tab + "/" + sub.join("/")}>${tab === "system" ? html`<${Dashboard} me=${me} onRelogin=${onRelogin} sub=${sub[0]}/>` : tab === "live" ? html`<${Live}/>` : tab === "intercom" ? html`<${Intercom} me=${me}/>` : tab === "ptz" ? html`<${Ptz} me=${me}/>` : tab === "playback" ? html`<${Playback} key=${location.hash}/>` : tab === "events" ? html`<${Events}/>` : tab === "faces" ? html`<${Faces}/>` : tab === "eventcfg" ? html`<${EventCfg} sel=${ev}/>` : tab === "video" ? (sub[0] === "audio" ? html`<${AudioCfg}/>` : html`<${VideoCfg}/>`) : tab === "image" ? (sub[0] === "osd" ? html`<${OsdCfg}/>` : sub[0] === "privacy" ? html`<${PrivacyCfg}/>` : html`<${DisplayCfg}/>`) : html`<${Soon} name=${name}/>`}</${Boundary}></main>
+    <main class="main"><${Boundary} key=${tab + "/" + sub.join("/")}>${tab === "system" ? html`<${Dashboard} me=${me} onRelogin=${onRelogin} sub=${sub[0]}/>` : tab === "live" ? html`<${Live}/>` : tab === "intercom" ? html`<${Intercom} me=${me}/>` : tab === "ptz" ? html`<${Ptz} me=${me}/>` : tab === "playback" ? html`<${Playback} key=${location.hash}/>` : tab === "events" ? html`<${Events}/>` : tab === "faces" ? html`<${Faces}/>` : tab === "eventcfg" ? html`<${EventCfg} sel=${ev}/>` : tab === "video" ? (sub[0] === "audio" ? html`<${AudioCfg}/>` : html`<${VideoCfg}/>`) : tab === "image" ? (sub[0] === "osd" ? html`<${OsdCfg}/>` : sub[0] === "privacy" ? html`<${PrivacyCfg}/>` : html`<${DisplayCfg}/>`) : tab === "manual" ? html`<${Manual} slug=${sub[0] || "home"}/>` : html`<${Soon} name=${name}/>`}</${Boundary}></main>
   </div>`;
 }
 

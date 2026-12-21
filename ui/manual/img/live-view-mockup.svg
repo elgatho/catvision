@@ -1,0 +1,97 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 410" font-family="system-ui,-apple-system,Segoe UI,Roboto,sans-serif">
+  <rect width="880" height="410" rx="14" fill="#f3f6f6" stroke="#d8e2e3"/>
+  <!-- Browser frame -->
+  <rect x="20" y="18" width="840" height="374" rx="10" fill="#fff" stroke="#cfdadd"/>
+  <!-- Top toolbar mockup -->
+  <rect x="20" y="18" width="840" height="36" rx="10" fill="#e6efef"/>
+  <rect x="20" y="42" width="840" height="12" fill="#e6efef"/>
+  <circle cx="40" cy="36" r="5" fill="#d6403a"/><circle cx="56" cy="36" r="5" fill="#d98a00"/><circle cx="72" cy="36" r="5" fill="#1a9d55"/>
+  <rect x="96" y="26" width="320" height="20" rx="10" fill="#fff" stroke="#d0dcde"/>
+  <text x="110" y="40" font-size="11" fill="#51686c">http://nvr.local:8080/ui/#/live</text>
+
+  <!-- Sidebar -->
+  <rect x="20" y="54" width="140" height="338" fill="#0f2f31"/>
+  <rect x="36" y="68" width="108" height="28" rx="6" fill="#fff"/>
+  <text x="90" y="86" text-anchor="middle" font-size="12" font-weight="800" fill="#0f2f31">CATvision</text>
+  <rect x="20" y="110" width="140" height="28" fill="rgba(255,255,255,0.09)"/>
+  <rect x="20" y="110" width="4" height="28" fill="#00a3a3"/>
+  <text x="38" y="128" font-size="11" font-weight="600" fill="#fff">Live</text>
+  <text x="38" y="156" font-size="11" fill="#cfe6e6">Intercom</text>
+  <text x="38" y="182" font-size="11" fill="#cfe6e6">PTZ</text>
+  <text x="38" y="208" font-size="11" fill="#cfe6e6">Playback</text>
+  <text x="38" y="234" font-size="11" fill="#cfe6e6">Events</text>
+  <line x1="34" y1="248" x2="146" y2="248" stroke="#2d575a"/>
+  <text x="38" y="268" font-size="11" fill="#cfe6e6">▸ System</text>
+  <text x="38" y="294" font-size="11" fill="#cfe6e6">▸ Camera mgmt</text>
+  <text x="38" y="320" font-size="11" fill="#cfe6e6">Manual</text>
+  <text x="38" y="372" font-size="11" fill="#89b8ba">Log out</text>
+
+  <!-- Main controls bar -->
+  <rect x="180" y="68" width="660" height="34" fill="none"/>
+  <rect x="180" y="70" width="32" height="26" rx="6" fill="#fff" stroke="#d0dcde"/><text x="196" y="87" text-anchor="middle" font-size="11" fill="#1b2a2a">1</text>
+  <rect x="218" y="70" width="32" height="26" rx="6" fill="#00a3a3"/><text x="234" y="87" text-anchor="middle" font-size="11" font-weight="700" fill="#fff">4</text>
+  <rect x="256" y="70" width="32" height="26" rx="6" fill="#fff" stroke="#d0dcde"/><text x="272" y="87" text-anchor="middle" font-size="11" fill="#1b2a2a">9</text>
+  <rect x="294" y="70" width="32" height="26" rx="6" fill="#fff" stroke="#d0dcde"/><text x="310" y="87" text-anchor="middle" font-size="11" fill="#1b2a2a">16</text>
+  <rect x="650" y="70" width="90" height="26" rx="6" fill="#fff" stroke="#d0dcde"/><text x="695" y="87" text-anchor="middle" font-size="11" fill="#1b2a2a">Edit layout</text>
+  <rect x="748" y="70" width="92" height="26" rx="6" fill="#fff" stroke="#d0dcde"/><text x="794" y="87" text-anchor="middle" font-size="11" fill="#1b2a2a">Cameras ▾</text>
+
+  <!-- 2x2 Synthetic Camera Grid (illustrative vector placeholders only) -->
+  <!-- Tile 1: Front Gate (with motion alert border) -->
+  <g transform="translate(180,108)">
+    <rect width="322" height="132" rx="8" fill="#142327" stroke="#d6403a" stroke-width="3"/>
+    <!-- Sky/ground schematic -->
+    <rect x="2" y="2" width="318" height="72" rx="6" fill="#1d353c"/>
+    <path d="M 2 90 L 320 90 L 320 130 L 2 130 Z" fill="#1b2e33"/>
+    <!-- Schematic gate & fence -->
+    <line x1="20" y1="88" x2="110" y2="88" stroke="#4f747c" stroke-width="3"/>
+    <line x1="210" y1="88" x2="300" y2="88" stroke="#4f747c" stroke-width="3"/>
+    <rect x="115" y="54" width="90" height="36" fill="none" stroke="#85a6ad" stroke-width="2"/>
+    <line x1="160" y1="54" x2="160" y2="90" stroke="#85a6ad" stroke-width="2"/>
+    <!-- Motion indicator silhouette -->
+    <circle cx="136" cy="76" r="6" fill="#f0a82a"/>
+    <path d="M 127 98 Q 136 82 145 98 Z" fill="#f0a82a"/>
+    <rect x="120" y="66" width="32" height="36" fill="none" stroke="#d6403a" stroke-width="1.5" stroke-dasharray="3 2"/>
+    <text x="12" y="22" font-size="11" font-weight="600" fill="#fff">● 1. Front Gate</text>
+    <rect x="236" y="8" width="76" height="18" rx="9" fill="#d6403a"/>
+    <text x="274" y="20" text-anchor="middle" font-size="9" font-weight="700" fill="#fff">MOTION</text>
+    <text x="12" y="120" font-size="9" fill="#89a8ae">Illustrative placeholder (no camera photo)</text>
+    <rect x="234" y="102" width="78" height="22" rx="5" fill="rgba(0,0,0,0.62)"/>
+    <text x="273" y="116" text-anchor="middle" font-size="9" font-weight="600" fill="#fff">SNAP · FULL</text>
+  </g>
+
+  <!-- Tile 2: Driveway -->
+  <g transform="translate(518,108)">
+    <rect width="322" height="132" rx="8" fill="#132226" stroke="#2c4348" stroke-width="1.5"/>
+    <path d="M 120 130 L 148 56 L 178 56 L 236 130 Z" fill="#233b42"/>
+    <rect x="64" y="60" width="54" height="36" rx="4" fill="#2a4850"/>
+    <path d="M 56 60 L 91 36 L 126 60 Z" fill="#355a63"/>
+    <circle cx="246" cy="64" r="18" fill="#254840"/>
+    <rect x="243" y="80" width="6" height="18" fill="#3f5d57"/>
+    <text x="12" y="22" font-size="11" font-weight="600" fill="#fff">● 2. Driveway</text>
+    <text x="12" y="120" font-size="9" fill="#89a8ae">Illustrative placeholder (sub-stream)</text>
+  </g>
+
+  <!-- Tile 3: Garden -->
+  <g transform="translate(180,254)">
+    <rect width="322" height="122" rx="8" fill="#132226" stroke="#2c4348" stroke-width="1.5"/>
+    <rect x="2" y="70" width="318" height="50" rx="4" fill="#1e3c35"/>
+    <circle cx="80" cy="60" r="22" fill="#275246"/>
+    <circle cx="235" cy="56" r="26" fill="#275246"/>
+    <circle cx="265" cy="66" r="18" fill="#20443a"/>
+    <path d="M 110 120 L 150 72 L 175 72 L 210 120 Z" fill="#2d4c49"/>
+    <text x="12" y="22" font-size="11" font-weight="600" fill="#fff">● 3. Garden</text>
+    <text x="12" y="110" font-size="9" fill="#89a8ae">Illustrative placeholder (sub-stream)</text>
+  </g>
+
+  <!-- Tile 4: PTZ Backyard -->
+  <g transform="translate(518,254)">
+    <rect width="322" height="122" rx="8" fill="#132226" stroke="#2c4348" stroke-width="1.5"/>
+    <line x1="20" y1="84" x2="302" y2="84" stroke="#3c6066" stroke-width="1.5"/>
+    <rect x="108" y="42" width="106" height="42" rx="4" fill="none" stroke="#4f7b82" stroke-width="1.5" stroke-dasharray="4 3"/>
+    <text x="161" y="67" text-anchor="middle" font-size="10" fill="#89b8ba">PTZ Control Ready</text>
+    <text x="12" y="22" font-size="11" font-weight="600" fill="#fff">● 4. Backyard PTZ</text>
+    <rect x="234" y="8" width="78" height="18" rx="9" fill="#00a3a3"/>
+    <text x="273" y="20" text-anchor="middle" font-size="9" font-weight="700" fill="#fff">PTZ</text>
+    <text x="12" y="110" font-size="9" fill="#89a8ae">Click fullscreen for overlay PTZ pad</text>
+  </g>
+</svg>
