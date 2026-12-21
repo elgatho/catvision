@@ -594,12 +594,97 @@ function EditCamera({id, onDone}) {
   </div>`;
 }
 
+function AddSadp() {
+  const [timeout, setTimeoutVal] = useState("5");
+  const [devs, setDevs] = useState([]), [msg, setMsg] = useState(""), [busy, setBusy] = useState(false);
+  const [sel, setSel] = useState(null), [mode, setMode] = useState("add");
+  const [f, setF] = useState({name: "", user: "admin", pass: "", rtsp_port: "554", ip: "", mask: "255.255.255.0", gateway: "", port: "8000", dhcp: false});
+  const scan = async () => {
+    setBusy(true); setMsg("Scanning local network via SADP (UDP 37020)…"); setSel(null);
+    try {
+      const x = await api("/poc/sadp/scan", {method: "POST", body: JSON.stringify({timeout: +timeout || 5})});
+      setDevs(x.devices || []);
+      setMsg((x.devices || []).length ? "Found " + x.devices.length + " device(s)." : "No devices found (check multicast/VLAN).");
+    } catch (e) { setMsg("Scan failed: " + (e.message || e)); }
+    setBusy(false);
+  };
+  const open = (d, m) => {
+    setSel(d); setMode(m); setMsg("");
+    setF({name: d.device_description || d.name || d.ip || "", user: "admin", pass: "", rtsp_port: "554",
+      ip: d.ip || "", mask: d.subnet || "255.255.255.0", gateway: d.gateway || "", port: String(d.command_port || 8000), dhcp: !!d.dhcp});
+  };
+  const set = k => e => setF({...f, [k]: e.target.type === "checkbox" ? e.target.checked : e.target.value});
+  const add = async () => {
+    setBusy(true); setMsg("");
+    try {
+      const x = await api("/poc/sadp/add", {method: "POST", body: JSON.stringify({ip: sel.ip, rtsp_port: +f.rtsp_port || 554, user: f.user, pass: f.pass, name: f.name})});
+      setMsg("Camera added as channel " + x.id + "."); setSel(null); scan();
+    } catch (e) { setMsg("Add failed: " + (e.message || e)); }
+    setBusy(false);
+  };
+  const runCmd = async cmd => {
+    if (cmd === "reboot" && !confirm("Reboot device " + sel.ip + " (" + sel.mac + ")?")) return;
+    setBusy(true); setMsg("");
+    try {
+      const x = await api("/poc/sadp/cmd", {method: "POST", body: JSON.stringify({cmd, mac: sel.mac, target_ip: sel.ip, password: f.pass, new_ip: f.ip, new_mask: f.mask, new_gateway: f.gateway, new_port: +f.port || 8000, dhcp: f.dhcp})});
+      setMsg(x.message || "OK");
+    } catch (e) { setMsg("Command failed: " + (e.message || e)); }
+    setBusy(false);
+  };
+  return html`<div>
+    <div class="card">
+      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+        <label style="margin:0">Timeout (s) <input style="width:60px" value=${timeout} onInput=${e => setTimeoutVal(e.target.value)}/></label>
+        <button disabled=${busy} onClick=${scan}>${busy ? "Scanning…" : "Scan network (SADP)"}</button>
+      </div>
+      ${devs.length > 0 && html`<table style="margin-top:10px">
+        <thead><tr><th>IP</th><th>MAC</th><th>Model</th><th>Serial</th><th>Status</th><th>Ports</th><th></th></tr></thead>
+        <tbody>${devs.map(d => html`<tr>
+          <td>${d.ip}</td><td><code>${d.mac}</code></td><td>${d.device_description || d.device_type || "–"}</td>
+          <td>${d.serial || "–"}</td><td>${d.state}${d.dhcp ? " (DHCP)" : ""}</td><td>${d.http_port}/${d.command_port}</td>
+          <td style="white-space:nowrap">
+            ${d.added ? html`<span class="s">ch ${d.cam_id} </span>` : html`<button disabled=${busy} onClick=${() => open(d, "add")}>Add</button> `}
+            <button disabled=${busy} onClick=${() => open(d, d.activated ? "net" : "activate")}>${d.activated ? "Network" : "Activate"}</button>
+          </td>
+        </tr>`)}</tbody>
+      </table>`}
+      ${sel && mode === "add" && html`<div class="card" style="margin-top:10px">
+        <div class="s"><b>Add ${sel.ip}</b> (${sel.mac})</div>
+        <label>Name<input value=${f.name} onInput=${set("name")}/></label>
+        <label>RTSP port<input value=${f.rtsp_port} onInput=${set("rtsp_port")}/></label>
+        <label>User<input value=${f.user} onInput=${set("user")} autocomplete="off"/></label>
+        <label>Password<input type="password" value=${f.pass} onInput=${set("pass")} autocomplete="new-password"/></label>
+        <button disabled=${busy} onClick=${add}>Add camera</button> <button disabled=${busy} onClick=${() => setSel(null)}>Cancel</button>
+      </div>`}
+      ${sel && mode === "activate" && html`<div class="card" style="margin-top:10px">
+        <div class="s"><b>Activate ${sel.ip}</b> (${sel.mac})</div>
+        <label>New device password<input type="password" value=${f.pass} onInput=${set("pass")} autocomplete="new-password"/></label>
+        <button disabled=${busy || !f.pass} onClick=${() => runCmd("activate")}>Activate</button> <button disabled=${busy} onClick=${() => setSel(null)}>Cancel</button>
+      </div>`}
+      ${sel && mode === "net" && html`<div class="card" style="margin-top:10px">
+        <div class="s"><b>Network settings for ${sel.ip}</b> (${sel.mac})</div>
+        <label><input type="checkbox" checked=${f.dhcp} onChange=${set("dhcp")}/> Enable DHCP</label>
+        ${!f.dhcp && html`<label>IPv4 address<input value=${f.ip} onInput=${set("ip")}/></label>
+          <label>Subnet mask<input value=${f.mask} onInput=${set("mask")}/></label>
+          <label>Gateway<input value=${f.gateway} onInput=${set("gateway")}/></label>`}
+        <label>Command port<input value=${f.port} onInput=${set("port")}/></label>
+        <label>Device password<input type="password" value=${f.pass} onInput=${set("pass")} autocomplete="new-password"/></label>
+        <button disabled=${busy || !f.pass} onClick=${() => runCmd("update")}>Save network</button>
+        <button disabled=${busy || !f.pass} onClick=${() => runCmd("reboot")}>Reboot</button>
+        <button disabled=${busy} onClick=${() => setSel(null)}>Cancel</button>
+      </div>`}
+      ${msg && html`<div class="s" style="margin-top:8px">${msg}</div>`}
+      <div class="s" style="margin-top:6px">SADP uses UDP multicast 239.255.255.250:37020 on the local L2 subnet.</div>
+    </div>
+  </div>`;
+}
+
 function AddCamera() {
   const [t, setT] = useState("isapi");
   return html`<div>
     <h2>Add camera</h2>
-    <div class="evtabs"><a class=${t === "isapi" ? "on" : ""} onClick=${() => setT("isapi")}>ISAPI (Hikvision/Annke)</a><a class=${t === "onvif" ? "on" : ""} onClick=${() => setT("onvif")}>ONVIF</a></div>
-    ${t === "isapi" ? html`<${AddIsapi}/>` : html`<${AddOnvif}/>`}
+    <div class="evtabs"><a class=${t === "isapi" ? "on" : ""} onClick=${() => setT("isapi")}>ISAPI (Hikvision/Annke)</a><a class=${t === "onvif" ? "on" : ""} onClick=${() => setT("onvif")}>ONVIF</a><a class=${t === "sadp" ? "on" : ""} onClick=${() => setT("sadp")}>SADP (Discovery)</a></div>
+    ${t === "isapi" ? html`<${AddIsapi}/>` : t === "onvif" ? html`<${AddOnvif}/>` : html`<${AddSadp}/>`}
   </div>`;
 }
 

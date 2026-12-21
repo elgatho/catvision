@@ -185,6 +185,42 @@ class PocPostMixin:
                 return self._send(200 if r.get("ok") else 502, json.dumps(r), "application/json")
             except (ValueError, TypeError) as ex:
                 return self._send(400, json.dumps({"error": str(ex)}), "application/json")
+        if u.path in ("/poc/sadp/scan", "/poc/sadp/cmd", "/poc/sadp/add"):   # Hikvision SADP discovery i komendy sieciowe; haslo tylko w body
+            if self._level != auth.ADMIN:
+                return self._send(403, json.dumps({"error": "forbidden"}), "application/json")
+            import sadp
+            try:
+                j = json.loads(body or "{}")
+                if u.path == "/poc/sadp/scan":
+                    to = float(j.get("timeout") or 5.0)
+                    devs = sadp.discover(timeout=to)
+                    existing = {str(c.get("ip") or ""): c.get("id") for c in cams.list_cams()}
+                    for d in devs:
+                        cid = existing.get(d.get("ip") or "")
+                        d["added"] = cid is not None
+                        d["cam_id"] = cid
+                    return self._send(200, json.dumps({"devices": devs, "commands": sadp.list_commands()}), "application/json")
+                if u.path == "/poc/sadp/add":
+                    host = str(j.get("host") or j.get("ip") or "").strip()
+                    rport = int(j.get("rtsp_port") or 554)
+                    if not re.fullmatch(r"[A-Za-z0-9.\-]{1,100}", host) or not 1 <= rport <= 65535:
+                        raise ValueError("bad host/port")
+                    user = str(j.get("user") or "admin")
+                    pw = str(j.get("pass") or j.get("password") or "")
+                    name = str(j.get("name") or host).strip()[:64] or host
+                    cid = cams.add_cam(name, host, rport, user, pw, "", "", proto="ISAPI")
+                    return self._send(200, json.dumps({"id": cid, "ok": True}), "application/json")
+                cmd = str(j.get("cmd") or j.get("command") or "").strip()
+                if not cmd:
+                    raise ValueError("missing command")
+                to = float(j.get("timeout") or 5.0)
+                unicast = bool(j.get("unicast"))
+                res = sadp.send_command(cmd, j, timeout=to, unicast=unicast)
+                return self._send(200 if res.get("ok") else 502, json.dumps(res), "application/json")
+            except (ValueError, TypeError) as ex:
+                return self._send(400, json.dumps({"error": str(ex)}), "application/json")
+            except OSError as ex:
+                return self._send(502, json.dumps({"error": str(ex)}), "application/json")
         if u.path in ("/poc/isapi/probe", "/poc/isapi/add"):   # reczne dodanie kamery Hikvision/ISAPI; haslo tylko w body
             if self._level != auth.ADMIN:
                 return self._send(403, json.dumps({"error": "forbidden"}), "application/json")

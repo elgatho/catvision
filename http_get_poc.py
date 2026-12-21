@@ -64,6 +64,30 @@ class PocGetMixin:
                 return self._send(403, json.dumps({"error": "forbidden"}), "application/json")
             import ntpd
             return self._send(200, json.dumps(ntpd.status()), "application/json")
+        if u.path == "/poc/sadp/commands":
+            if self._level != auth.ADMIN:
+                return self._send(403, json.dumps({"error": "forbidden"}), "application/json")
+            import sadp
+            return self._send(200, json.dumps({"commands": sadp.list_commands()}), "application/json")
+        if u.path == "/poc/sadp/scan":
+            if self._level != auth.ADMIN:
+                return self._send(403, json.dumps({"error": "forbidden"}), "application/json")
+            import sadp
+            q = parse_qs(u.query)
+            try:
+                to = float(q.get("timeout", ["5"])[0])
+            except (ValueError, TypeError):
+                to = 5.0
+            try:
+                devs = sadp.discover(timeout=to)
+                existing = {str(c.get("ip") or ""): c.get("id") for c in cams.list_cams()}
+                for d in devs:
+                    cid = existing.get(d.get("ip") or "")
+                    d["added"] = cid is not None
+                    d["cam_id"] = cid
+                return self._send(200, json.dumps({"devices": devs, "commands": sadp.list_commands()}), "application/json")
+            except Exception as ex:
+                return self._send(500, json.dumps({"error": "%s: %s" % (type(ex).__name__, ex)}), "application/json")
         if u.path == "/poc/users":
             if self._level != auth.ADMIN:
                 return self._send(403, json.dumps({"error": "forbidden"}), "application/json")
