@@ -78,6 +78,10 @@ Kamera nie działa albo coś zachowuje się źle? [Załóż issue](https://githu
 
 Zobacz [SECURITY.md](SECURITY.md). Uruchamiaj w zaufanej sieci lokalnej i nie wystawiaj do internetu.
 
+## Wsparcie projektu
+
+Jeśli CATvision Ci się przydaje, możesz wesprzeć rozwój projektu na [Buy Me a Coffee](https://buymeacoffee.com/elgatho).
+
 ## Licencja
 
 [MIT](LICENSE). Komponenty zewnętrzne: [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md).

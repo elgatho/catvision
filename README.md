@@ -88,6 +88,10 @@ See [SECURITY.md](SECURITY.md). Short version: run it on a trusted LAN, do not e
 
 Pure Python 3.11 standard library plus `cryptography` (Web Push) and `ffmpeg` for transcoding. Entry point: `aio.py` (starts the relay, API, WebSocket, SDK, recorder and motion processes). Smoke test: `python3 tests/smoke.py http://<host>:8080`.
 
+## Support the project
+
+If CATvision is useful to you, you can support its development on [Buy Me a Coffee](https://buymeacoffee.com/elgatho).
+
 ## License
 
 [MIT](LICENSE). Third-party components: [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md).

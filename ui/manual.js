@@ -182,6 +182,9 @@ const PAGES = [
         <li>Verify your disks under <strong>System → Storage management</strong> and set up schedules or retention if needed.</li>
         <li>Optionally enable <strong>MQTT</strong>, <strong>SMTP</strong>, <strong>NTP</strong>, and <strong>SSL</strong> for Home Assistant, email alerts, and the Intercom PWA.</li>
       </ol>
+      <${Callout} kind="tip" title="Support CATvision">
+        If CATvision is useful to you, consider supporting its development on <a href="https://buymeacoffee.com/elgatho" target="_blank" rel="noopener noreferrer">Buy Me a Coffee</a>.
+      <//>
     `,
   },
   {
@@ -540,6 +543,9 @@ export function Manual({slug = "home"}) {
         </div>`)}
         ${!groupsToShow.length && html`<div class="s" style="padding:8px 4px">No matching pages.</div>`}
       </nav>
+      <div style="margin-top:14px;padding-top:10px;border-top:1px solid var(--line);font-size:13px">
+        <a class="wk-link" href="https://buymeacoffee.com/elgatho" target="_blank" rel="noopener noreferrer">☕ Buy Me a Coffee</a>
+      </div>
     </aside>
     <article class="wk-body">
       <div class="wk-crumb">
