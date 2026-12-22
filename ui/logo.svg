@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 52" fill="none">
+  <defs>
+    <linearGradient id="cvg1" x1="0" y1="0" x2="48" y2="48" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#0f766e"/>
+      <stop offset="55%" stop-color="#0d9488"/>
+      <stop offset="100%" stop-color="#2dd4bf"/>
+    </linearGradient>
+    <radialGradient id="cve1" cx="50%" cy="46%" r="50%">
+      <stop offset="0%" stop-color="#0a2e33"/>
+      <stop offset="100%" stop-color="#05171a"/>
+    </radialGradient>
+  </defs>
+  <g transform="translate(2,2)">
+    <rect x="0" y="0" width="48" height="48" rx="13" fill="url(#cvg1)"/>
+    <path d="M11 25 L12.8 11.5 L20.8 17.8 C22.9 17.2 25.1 17.2 27.2 17.8 L35.2 11.5 L37 25 C37 33 31.2 38 24 38 C16.8 38 11 33 11 25 Z" fill="#ffffff" fill-opacity="0.96"/>
+    <ellipse cx="24" cy="26.2" rx="9" ry="7" fill="url(#cve1)"/>
+    <ellipse cx="24" cy="26.2" rx="2.6" ry="5.6" fill="#2dd4bf"/>
+    <ellipse cx="24" cy="26.2" rx="1.2" ry="4.2" fill="#05171a"/>
+    <circle cx="27.3" cy="23.5" r="1.6" fill="#ffffff" fill-opacity="0.9"/>
+    <circle cx="21" cy="28.9" r="0.8" fill="#99f6e4" fill-opacity="0.7"/>
+  </g>
+  <text x="61" y="34" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif" font-size="27" font-weight="800" letter-spacing="-0.03em">
+    <tspan fill="#0d9488">CAT</tspan><tspan fill="#111c21" font-weight="500">vision</tspan>
+  </text>
+</svg>

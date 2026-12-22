@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <defs>
+    <linearGradient id="cvg" x1="0" y1="0" x2="64" y2="64" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#0f766e"/>
+      <stop offset="55%" stop-color="#0d9488"/>
+      <stop offset="100%" stop-color="#2dd4bf"/>
+    </linearGradient>
+    <radialGradient id="cve" cx="50%" cy="46%" r="50%">
+      <stop offset="0%" stop-color="#0a2e33"/>
+      <stop offset="100%" stop-color="#05171a"/>
+    </radialGradient>
+  </defs>
+  <rect x="2" y="2" width="60" height="60" rx="16" fill="url(#cvg)"/>
+  <!-- Subtle cat ear silhouette inside frame -->
+  <path d="M16 33 L18 16 L28 24 C30.6 23.2 33.4 23.2 36 24 L46 16 L48 33 C48 43 40.8 49 32 49 C23.2 49 16 43 16 33 Z" fill="#ffffff" fill-opacity="0.96"/>
+  <!-- Camera lens / cat eye ring -->
+  <ellipse cx="32" cy="34.5" rx="11.5" ry="9" fill="url(#cve)"/>
+  <!-- Cat pupil aperture -->
+  <ellipse cx="32" cy="34.5" rx="3.4" ry="7.2" fill="#2dd4bf"/>
+  <ellipse cx="32" cy="34.5" rx="1.6" ry="5.5" fill="#05171a"/>
+  <!-- Specular lens glint -->
+  <circle cx="36.2" cy="31" r="2.1" fill="#ffffff" fill-opacity="0.9"/>
+  <circle cx="28.3" cy="38" r="1" fill="#99f6e4" fill-opacity="0.7"/>
+</svg>
