@@ -143,23 +143,23 @@ const PAGES = [
           <span>Deploy in minutes with Docker Compose, ports, volumes, and first-run admin setup.</span>
         </a>
         <a class="wk-card" href="#/manual/live-view" onClick=${e => go(e, "live-view")}>
-          <b>📺 Live View &amp; PTZ</b>
+          <b>📺 Live View & PTZ</b>
           <span>Watch 1/4/9/16 camera grids, save layouts, take snapshots, and control PTZ cameras.</span>
         </a>
         <a class="wk-card" href="#/manual/playback-events" onClick=${e => go(e, "playback-events")}>
-          <b>🎞 Playback &amp; Events</b>
+          <b>🎞 Playback & Events</b>
           <span>Scrub the color-coded timeline, filter motion or smart events, and browse face captures.</span>
         </a>
         <a class="wk-card" href="#/manual/intercom" onClick=${e => go(e, "intercom")}>
-          <b>🚪 Intercom &amp; PWA</b>
+          <b>🚪 Intercom & PWA</b>
           <span>Answer door-station calls on your phone, talk two-way, open gates, and get Web Push alerts.</span>
         </a>
         <a class="wk-card" href="#/manual/cameras" onClick=${e => go(e, "cameras")}>
-          <b>📷 Cameras &amp; SADP</b>
+          <b>📷 Cameras & SADP</b>
           <span>Discover cameras on your LAN, activate new devices, adjust video/OSD/privacy masks.</span>
         </a>
         <a class="wk-card" href="#/manual/integrations" onClick=${e => go(e, "integrations")}>
-          <b>🏠 Home Assistant &amp; Services</b>
+          <b>🏠 Home Assistant & Services</b>
           <span>Connect MQTT, hikvision_next, Hik-Connect SDK, SMTP alerts, NTP time sync, and SSL.</span>
         </a>
       </div>
@@ -167,10 +167,10 @@ const PAGES = [
       <table class="wk-tbl">
         <thead><tr><th>Area</th><th>Highlights</th></tr></thead>
         <tbody>
-          <tr><td><strong>Web interface</strong></td><td>Clean offline-friendly panel (no CDN required), light &amp; dark themes, desktop and mobile layout.</td></tr>
+          <tr><td><strong>Web interface</strong></td><td>Clean offline-friendly panel (no CDN required), light & dark themes, desktop and mobile layout.</td></tr>
           <tr><td><strong>Recording</strong></td><td>Continuous or event-only recording, segmented files, multi-disk quotas and retention rules.</td></tr>
           <tr><td><strong>Smart features</strong></td><td>Motion, line crossing, intrusion, region enter/exit, tamper, face snapshots, PIR, audio alerts.</td></tr>
-          <tr><td><strong>Intercom</strong></td><td>SIP door stations, two-way G.711 µ-law audio, gate &amp; courier actions, installable mobile PWA.</td></tr>
+          <tr><td><strong>Intercom</strong></td><td>SIP door stations, two-way G.711 µ-law audio, gate & courier actions, installable mobile PWA.</td></tr>
           <tr><td><strong>Compatibility</strong></td><td>ISAPI, ONVIF, RTSP fan-out, SDK port 8000 (Hik-Connect), Home Assistant MQTT auto-discovery.</td></tr>
         </tbody>
       </table>
@@ -213,7 +213,7 @@ const PAGES = [
       <ul>
         <li><strong>SIP listener (UDP 5060)</strong> — detects incoming rings from door stations.</li>
         <li><strong>NTP server (UDP 123)</strong> — keeps camera clocks synchronized to your NVR timezone.</li>
-        <li><strong>MQTT &amp; SMTP clients</strong> — publish Home Assistant discovery entities and send alert emails with snapshots.</li>
+        <li><strong>MQTT & SMTP clients</strong> — publish Home Assistant discovery entities and send alert emails with snapshots.</li>
         <li><strong>Automatic SQLite backup loop</strong> — backs up <code>nvr.db</code> every 6 hours and keeps daily backups for 7 days.</li>
       </ul>
       <${Callout} kind="tip" title="Resource sizing">
@@ -250,7 +250,7 @@ const PAGES = [
         <thead><tr><th>Host : Container</th><th>Protocol</th><th>Purpose</th></tr></thead>
         <tbody>
           <tr><td><code>8080:8080</code></td><td>TCP</td><td>Web panel (<code>/ui/</code>), REST API, and ISAPI endpoints.</td></tr>
-          <tr><td><code>8443:8443</code></td><td>TCP</td><td>HTTPS web panel and Intercom PWA (<code>/app/</code>). Required for mic &amp; Web Push.</td></tr>
+          <tr><td><code>8443:8443</code></td><td>TCP</td><td>HTTPS web panel and Intercom PWA (<code>/app/</code>). Required for mic & Web Push.</td></tr>
           <tr><td><code>554:7681</code></td><td>TCP</td><td>RTSP output expected by Home Assistant's Hikvision integration. Change left side if port 554 is already busy on the host.</td></tr>
           <tr><td><code>7681:7681</code></td><td>TCP</td><td>WebSocket video stream for browser live view and playback.</td></tr>
           <tr><td><code>7682:7682</code></td><td>TCP</td><td>Encrypted WebSocket (WSS) video stream for HTTPS sessions.</td></tr>
@@ -288,7 +288,7 @@ const PAGES = [
     render: () => html`
       <p class="wk-lead">The <strong>Live</strong> view displays your cameras in a responsive grid with low-latency WebSocket streaming. Your selected cameras and layout are remembered automatically in each browser.</p>
       <${Figure} src="live-view-mockup.svg" alt="Stylized mockup of the CATvision 2x2 live view grid using illustrative vector placeholders" caption="Figure 3 — Illustrative 2×2 Live View mockup (synthetic vector placeholders — no real camera images). Motion highlights the tile border in red."/>
-      <h2>Grid controls &amp; layouts</h2>
+      <h2>Grid controls & layouts</h2>
       <ul>
         <li><strong>Grid size:</strong> Switch between <strong>1</strong>, <strong>4</strong>, <strong>9</strong>, or <strong>16</strong> tiles using the toolbar buttons at the top.</li>
         <li><strong>Select cameras:</strong> Open the camera picker to choose which cameras appear in the grid.</li>
@@ -395,7 +395,7 @@ const PAGES = [
       <${Callout} kind="note" title="SADP network tip">
         SADP sends UDP multicast probes to <code>239.255.255.250:37020</code>. If CATvision runs behind Docker bridge NAT, it may not see Layer-2 broadcast replies from cameras — use <strong>macvlan</strong> (own LAN IP) or host networking for reliable LAN discovery.
       <//>
-      <h2>Video, image &amp; smart event settings</h2>
+      <h2>Video, image & smart event settings</h2>
       <p>All camera-level settings live inside <strong>Camera management</strong>:</p>
       <ul>
         <li><strong>Video / Audio:</strong> Bitrate, resolution, codec, frame rate, and audio input options.</li>
@@ -416,12 +416,12 @@ const PAGES = [
       <${Figure} src="storage-lifecycle.svg" alt="Diagram showing continuous retention window, event-only retention, and oldest-segment overwrite across multiple disks" caption="Figure 7 — How recording segments age across multiple disks before the oldest files are overwritten."/>
       <h2>Per-disk settings</h2>
       <ul>
-        <li><strong>Quota &amp; minimum free space:</strong> Cap how much of a shared drive CATvision may use and protect the OS from running out of space.</li>
+        <li><strong>Quota & minimum free space:</strong> Cap how much of a shared drive CATvision may use and protect the OS from running out of space.</li>
         <li><strong>Overwrite oldest:</strong> Automatically rotate out the oldest segments when the quota or retention limit is reached.</li>
         <li><strong>Per-camera assignment:</strong> Route specific cameras (for example, high-bitrate 4K cameras) to dedicated HDDs.</li>
         <li><strong>Continuous retention window:</strong> Keep <em>all</em> continuous footage for the last <strong>N hours</strong>, then automatically prune non-event segments while keeping motion/alarm recordings longer.</li>
       </ul>
-      <h2>Recording schedule &amp; holidays</h2>
+      <h2>Recording schedule & holidays</h2>
       <p>Administrators can configure weekly recording schedules under <strong>Camera management → Recording schedule</strong> using visual color bars (green = continuous, amber = event/motion). Define special holiday date ranges under <strong>System → Holidays</strong> so holiday rules apply automatically.</p>
       <${Callout} kind="tip" title="Disk space estimate">
         Continuous recording typically uses roughly <strong>10–40 GB per camera per day</strong> (~0.5–1.5 GB per hour, depending on resolution, bitrate, and codec — for example, a 2 Mbps stream writes ~21 GB/day). Motion-only recording usually uses far less.
@@ -444,7 +444,7 @@ const PAGES = [
       </ul>
       <h2>Hik-Connect / SDK (port 8000)</h2>
       <p>CATvision emulates the Hikvision SDK protocol on TCP port <code>8000</code> so the Hik-Connect app can browse live view and timeline playback. By default, H.264 cameras are transcoded to H.265 for maximum compatibility with the mobile app. You can toggle experimental native H.264 passthrough under <strong>System → Services → Settings</strong>.</p>
-      <h2>SMTP, NTP, SSL &amp; Users</h2>
+      <h2>SMTP, NTP, SSL & Users</h2>
       <table class="wk-tbl">
         <thead><tr><th>Menu path</th><th>What it manages</th></tr></thead>
         <tbody>
@@ -465,7 +465,7 @@ const PAGES = [
     keywords: "troubleshooting help logs export redact password port 554 auth failed blank video h265 security",
     render: () => html`
       <p class="wk-lead">Most setup issues can be solved in a couple of minutes using the built-in status indicators and redacted log exporter.</p>
-      <h2>Common issues &amp; quick fixes</h2>
+      <h2>Common issues & quick fixes</h2>
       <table class="wk-tbl">
         <thead><tr><th>Symptom</th><th>Likely cause</th><th>How to fix</th></tr></thead>
         <tbody>

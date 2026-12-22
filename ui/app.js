@@ -110,7 +110,7 @@ function Login({onOk, theme, onToggleTheme}) {
     <form class="card" onSubmit=${go}>
       <div class="login-brand">
         <${BrandLogo} height=${44} theme=${theme}/>
-        <p class="login-tagline">Home Camera &amp; Recorder System</p>
+        <p class="login-tagline">Home Camera & Recorder System</p>
       </div>
       <label>User name<input value=${u} onInput=${e => setU(e.target.value)} autocomplete="username" placeholder="admin"/></label>
       <label>Password<${PwInput} value=${p} onInput=${e => setP(e.target.value)} autofocus=${true} placeholder="Enter your password"/></label>
@@ -449,7 +449,7 @@ function Ssl() {
         <div class="card-hd"><span class="t">Upload custom certificate</span><span class="card-icon"><${Ic} name="upload" size=${17}/></span></div>
         <label>Certificate file (.pem)<input type="file" onChange=${file(setCert)}/></label>
         <label>Private key file (.pem)<input type="file" onChange=${file(setKey)}/></label>
-        <div class="row"><button class="p" disabled=${!cert || !key} onClick=${() => post({cert, key})}>Install &amp; restart</button></div>
+        <div class="row"><button class="p" disabled=${!cert || !key} onClick=${() => post({cert, key})}>Install & restart</button></div>
       </div>
       <div class="card">
         <div class="card-hd"><span class="t">Redirect HTTP to HTTPS</span><span class="card-icon"><${Ic} name="lock" size=${17}/></span></div>
@@ -511,7 +511,7 @@ function Ntp() {
       <label>NVR address sent to cameras (blank = auto-detect)<input value=${f.address} onInput=${set("address")}/></label>
       <label>Time zone<select value=${f.tz} onChange=${set("tz")}>${f.zones.map(z => html`<option value=${z}>${z}</option>`)}</select></label>
       <label class="chk" style="display:flex"><input type="checkbox" checked=${f.tz_cams} onChange=${set("tz_cams")}/> Sync this time zone to cameras</label>
-      <div class="row"><button class="p" onClick=${() => save(false)}>Save</button><button onClick=${() => save(true)}>Save &amp; apply to all cameras</button><span class="s">${msg}</span></div>
+      <div class="row"><button class="p" onClick=${() => save(false)}>Save</button><button onClick=${() => save(true)}>Save & apply to all cameras</button><span class="s">${msg}</span></div>
     </div>
     ${f.cams.length > 0 && html`<div class="tbl-wrap" style="margin-top:16px;max-width:720px"><table class="tbl"><thead><tr><th>Camera</th><th>Result</th><th>Time</th></tr></thead><tbody>${f.cams.map(c => html`<tr key=${c.id}><td><b>${c.name || c.id}</b></td><td><span class=${"pill " + (c.ok ? "ok" : "bad")} style="margin:0">${c.ok ? "OK" : "Error"}</span> ${c.msg}</td><td>${hhmm(c.ts)}</td></tr>`)}</tbody></table></div>`}
   </div>`;
@@ -581,7 +581,7 @@ function StorageMgmt() {
       ${S.disks.length === 0 && html`<tr><td colspan="12" class="s">No disks found under /disks/.</td></tr>`}
       ${S.disks.map(d => { const v = dd[d.name]; if (!v) return null; const used = d.total ? Math.round((d.total - d.free) * 100 / d.total) : 0;
         return html`<tr key=${d.name}><td>${d.id}</td><td title=${d.path}><b>${d.name}</b></td><td>${gbs(d.total)}</td><td>${gbs(d.free)} <span class="bar"><i class=${used > 90 ? "crit" : used > 78 ? "hi" : ""} style=${"width:" + used + "%"}></i></span></td><td>${gbs(d.recordings)}</td>
-          <td><select value=${v.property} onChange=${e => sd(d.name, "property", e.target.value)}><option value="RW">Read &amp; Write</option><option value="RO">Read-only</option></select></td>
+          <td><select value=${v.property} onChange=${e => sd(d.name, "property", e.target.value)}><option value="RW">Read & Write</option><option value="RO">Read-only</option></select></td>
           <td><input type="checkbox" checked=${v.loop} onChange=${e => sd(d.name, "loop", e.target.checked)}/></td>
           <td><input class="num" type="number" min="0" step="0.5" value=${v.keep_days} onInput=${e => sd(d.name, "keep_days", e.target.value)}/></td>
           <td><input class="num" type="number" min="0" value=${v.quota_gb} onInput=${e => sd(d.name, "quota_gb", e.target.value)}/></td>
@@ -1149,7 +1149,7 @@ function Live() {
   const cols = Math.min(lay === 1 ? 1 : lay === 4 ? 2 : lay === 9 ? 3 : 4, phone ? 2 : 9);
   return html`<div>
     <div class="bar2">
-      <div class="page-hd-left"><h1 style="margin:0">Live view</h1><p class="page-sub">${chosen.length} camera${chosen.length === 1 ? "" : "s"} visible · Click expand for HD &amp; sound</p></div>
+      <div class="page-hd-left"><h1 style="margin:0">Live view</h1><p class="page-sub">${chosen.length} camera${chosen.length === 1 ? "" : "s"} visible · Click expand for HD & sound</p></div>
       <span class="sp"></span>
       <div class="seg-grp" role="group" aria-label="Grid layout">
         ${[1, 4, 9, 16].map(k => html`<button class=${"sg" + (lay === k ? " on" : "")} title=${k + " per screen"} onClick=${() => { save("live.lay", k, setLay); setPage(0); }}>${k}</button>`)}

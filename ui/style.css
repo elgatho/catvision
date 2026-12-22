@@ -187,23 +187,24 @@ code {
   opacity: 0.6;
   pointer-events: none;
 }
-.nvsearch {
+input.nvsearch {
   width: 100%;
   margin: 0;
-  padding: 8px 10px 8px 34px;
+  padding: 8px 10px 8px 34px !important;
   border-radius: var(--r-sm);
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.08);
   color: var(--side-fg-hi);
   font: inherit;
   font-size: 13.5px;
   transition: border-color var(--tr), background var(--tr);
 }
-.nvsearch::placeholder { color: rgba(190, 214, 220, 0.5); }
-.nvsearch:focus {
+input.nvsearch::placeholder { color: rgba(200, 224, 230, 0.58); }
+input.nvsearch:focus {
   outline: none;
   border-color: var(--teal-hi);
-  background: rgba(255, 255, 255, 0.09);
+  background: rgba(255, 255, 255, 0.12);
+  box-shadow: 0 0 0 2px rgba(20, 184, 166, 0.25);
 }
 
 .nvtree {
@@ -538,7 +539,7 @@ h3 { font-size: 15px; font-weight: 600; margin: 18px 0 8px; color: var(--fg); }
 input, select, button, textarea { font: inherit; color: var(--fg); }
 label { display: block; font-size: 13px; font-weight: 500; color: var(--fg-soft); margin-top: 10px; }
 label:first-child { margin-top: 0; }
-input:not([type="checkbox"]):not([type="range"]):not([type="radio"]):not([type="file"]),
+input:not([type="checkbox"]):not([type="range"]):not([type="radio"]):not([type="file"]):not(.nvsearch),
 select,
 textarea {
   width: 100%;
@@ -1170,8 +1171,8 @@ details.ic-hist summary {
 .pbbar:last-child { margin-bottom: 0; }
 .pbbar select,
 .pbbar input:not([type="checkbox"]):not([type="range"]) {
-  width: auto;
-  margin: 0;
+  width: auto !important;
+  margin: 0 !important;
   padding: 7px 11px;
   font-size: 13.5px;
 }
