@@ -162,7 +162,7 @@ If a camera isn't playing nicely or something looks off, logs make it much easie
 
 1. Reproduce the issue so it gets recorded.
 2. Open **System → Services → Logs**.
-3. Click **Export debug ZIP** (passwords, tokens, and cookies are automatically hidden — review IP addresses before sharing publicly).
+3. Click **Export debug ZIP** (passwords, tokens, and cookies are automatically hidden — it includes the raw answers of your cameras; review IP and MAC addresses and serial numbers before sharing publicly).
 4. [Open an issue on GitHub](https://github.com/elgatho/catvision/issues/new), mention your camera brand/model, and attach the ZIP file.
 
 ---

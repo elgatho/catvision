@@ -381,7 +381,7 @@ function Services({me}) {
         </div>
       </div>
       <pre class="log">${log || "No matching log entries."}</pre>
-      <p class="s" style="margin-top:10px">Need help troubleshooting? Download <b>Export debug ZIP</b> (passwords are automatically masked) and share it with whoever set up your system, or <a href="https://github.com/elgatho/catvision/issues/new" target="_blank" rel="noopener">open a support request on GitHub</a>.</p>
+      <p class="s" style="margin-top:10px">Need help troubleshooting? Download <b>Export debug ZIP</b> (passwords are automatically masked; it also contains the raw answers of your cameras and may take up to a minute) and share it with whoever set up your system, or <a href="https://github.com/elgatho/catvision/issues/new" target="_blank" rel="noopener">open a support request on GitHub</a>.</p>
     </div>`}
     ${sub === "Settings" && html`<${ServerSettings}/>`}
     ${sub === "Backup" && html`<${Backup}/>`}
@@ -566,7 +566,7 @@ function StorageMgmt() {
     } catch (e) { setMsg("Save failed: " + e.message); }
   };
   const fmt = async d => {
-    if (!(await ask("Format disk " + d.name + "?", "All video recordings on this disk will be permanently deleted. This cannot be undone.", "Format disk", true))) return;
+    if (!(await ask("Format disk " + d.name + "?", "All NVR recordings on this disk (.mkv files in the cam* folders) will be permanently deleted" + (S.disks.length === 1 ? ", together with the event history" : "") + ". Other files are kept. This cannot be undone.", "Format disk", true))) return;
     try { await api("/ISAPI/ContentMgmt/Storage/hdd/" + d.id + "/format", {method: "PUT"}); setMsg("Formatting started."); setTimeout(load, 3000); } catch (e) { setMsg("Format failed: " + e.message); }
   };
   const adopt = async d => {

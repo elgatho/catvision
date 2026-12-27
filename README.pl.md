@@ -162,7 +162,7 @@ Kamera nie działa tak jak powinna? Logi to najszybszy sposób na rozwiązanie p
 
 1. Odtwórz problem, żeby zapisał się w logu.
 2. Otwórz **System → Services → Logs**.
-3. Kliknij **Export debug ZIP** (hasła, tokeny i ciasteczka są automatycznie ukryte — przed publikacją sprawdź tylko adresy IP).
+3. Kliknij **Export debug ZIP** (hasła, tokeny i ciasteczka są automatycznie ukryte — paczka zawiera surowe odpowiedzi kamer; przed publikacją sprawdź adresy IP i MAC oraz numery seryjne).
 4. [Załóż zgłoszenie na GitHubie](https://github.com/elgatho/catvision/issues/new), podaj markę/model kamery i dołącz plik ZIP.
 
 ---

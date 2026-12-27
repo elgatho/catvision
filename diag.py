@@ -7,7 +7,7 @@
 - export_zip(debug): logs.txt zawsze; przy debug=True dodatkowo config.txt (konfiguracja, kamery, ustawienia, klienci).
 Wszystko przechodzi przez poc_api.redact (hasla, tokeny, cookies); adresy IP zostaja."""
 import os, re, io, json, time, zipfile, threading, subprocess, collections
-import conf, cams
+import conf, cams, camdump
 
 INFO_FILE = "cam_info.json"
 _REQ = collections.deque(maxlen=400)          # (ts, ip, ua, metoda, sciezka, kod)
@@ -182,6 +182,28 @@ def _redact(t):
     return poc_api.redact(t)
 
 
+def _rec_files():
+    import storage
+    mounts = [l.split() for l in open("/proc/mounts", errors="replace")]
+    out = []
+    for d in storage.disks():
+        root = os.path.realpath(d["path"])
+        m = max((x for x in mounts if root == x[1] or root.startswith(x[1].rstrip("/") + "/")), key=lambda x: len(x[1]), default=None)
+        out.append("%s %s mount: %s" % (d["name"], d["path"], "%s %s %s" % (m[1], m[2], m[3]) if m else "?"))
+        for cd in sorted(os.listdir(root)):
+            p = os.path.join(root, cd)
+            if not (cd.startswith("cam") and os.path.isdir(p)):
+                continue
+            n, size, ts = 0, 0, []
+            for e in os.scandir(p):
+                if e.name.endswith(".mkv"):
+                    st = e.stat()
+                    n += 1; size += st.st_size; ts.append(st.st_mtime)
+            f = lambda t: time.strftime("%Y-%m-%d %H:%M", time.localtime(t))
+            out.append("  %s: %d files, %.1f GB%s" % (cd, n, size / 1e9, (", %s .. %s" % (f(min(ts)), f(max(ts)))) if ts else ""))
+    return "\n".join(out) or "(no disks)"
+
+
 def config_text():
     import poc_api, isapi_common
     o = ["CATvision configuration (debug)", "exported: " + time.strftime("%Y-%m-%d %H:%M:%S %z"),
@@ -207,6 +229,8 @@ def config_text():
         import storage
         sec("Storage", json.loads(storage.status_json()))
     except Exception as e: sec("Storage", "blad: %r" % e)
+    try: sec("Recording files per disk and camera", _rec_files())
+    except Exception as e: sec("Recording files per disk and camera", "blad: %r" % e)
     try:
         sec("Home Assistant push (httpHosts)", dict(isapi_common.HTTP_HOST))
     except Exception: pass
@@ -233,6 +257,14 @@ def config_text():
     return _redact("\n".join(o) + "\n")
 
 
+def alerts_text():
+    import events
+    out = []
+    for (cid, et, st, tgt), (ts, raw) in sorted(list(events.ALERT_SAMPLES.items())):
+        out += ["===== cam %s | %s | %s %s | %s" % (cid, et, st, tgt, time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(ts))), raw.strip(), ""]
+    return "\n".join(out) or "(no alerts received from cameras since start)\n"
+
+
 def export_zip(debug=False):
     import poc_api
     buf = io.BytesIO()
@@ -240,4 +272,10 @@ def export_zip(debug=False):
         z.writestr("logs.txt", poc_api.logs_export())
         if debug:
             z.writestr("config.txt", config_text())
+            try:
+                for name, text in camdump.collect().items():
+                    z.writestr(name, _redact(text))
+                z.writestr("alerts.txt", _redact(alerts_text()))
+            except Exception as e:
+                z.writestr("cameras/error.txt", repr(e))
     return buf.getvalue()

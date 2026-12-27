@@ -420,6 +420,7 @@ const PAGES = [
         <li><strong>Overwrite oldest:</strong> Automatically rotate out the oldest segments when the quota or retention limit is reached.</li>
         <li><strong>Per-camera assignment:</strong> Route specific cameras (for example, high-bitrate 4K cameras) to dedicated HDDs.</li>
         <li><strong>Continuous retention window:</strong> Keep <em>all</em> continuous footage for the last <strong>N hours</strong>, then automatically prune non-event segments while keeping motion/alarm recordings longer.</li>
+        <li><strong>Format:</strong> Deletes only CATvision recordings (<code>.mkv</code> files in the <code>cam*</code> subfolders of that disk), except segments being written at that moment. Other files and folders are kept. With a single disk the event history is deleted too. This cannot be undone.</li>
       </ul>
       <h2>Recording schedule & holidays</h2>
       <p>Administrators can configure weekly recording schedules under <strong>Camera management → Recording schedule</strong> using visual color bars (green = continuous, amber = event/motion). Define special holiday date ranges under <strong>System → Holidays</strong> so holiday rules apply automatically.</p>
@@ -482,8 +483,20 @@ const PAGES = [
         <li>Reproduce the issue so it is captured in the latest log lines.</li>
         <li>Open <strong>System → Services → Logs</strong>.</li>
         <li>Filter by service or keyword if helpful, then click <strong>Export logs</strong> to download <code>catvision-logs-&lt;date&gt;.txt</code>.</li>
+        <li>For camera problems (a missing detection type, motion grid, events, streams) click <strong>Export debug ZIP</strong> instead and attach it to your report. It can take up to a minute.</li>
         <li>Review the file before sharing publicly — passwords, tokens, cookies, and PEM keys are <strong>automatically masked</strong>, but <strong>LAN IP addresses are kept</strong>.</li>
       </ol>
+      <h2>What is in the debug ZIP</h2>
+      <table class="wk-tbl">
+        <thead><tr><th>File</th><th>Contents</th></tr></thead>
+        <tbody>
+          <tr><td><code>logs.txt</code></td><td>Container log.</td></tr>
+          <tr><td><code>config.txt</code></td><td>CATvision settings, camera models and codecs, disks, how they are mounted and how many recordings each holds.</td></tr>
+          <tr><td><code>cameras/cam&lt;N&gt;/</code></td><td>Raw ISAPI (XML) or ONVIF answers of every enabled camera, one file per resource; <code>index.txt</code> lists the response codes. CATvision only reads from the cameras.</td></tr>
+          <tr><td><code>alerts.txt</code></td><td>The latest sample of each kind of camera event received since the container started. Trigger the event first (e.g. walk past the camera).</td></tr>
+        </tbody>
+      </table>
+      <p>Passwords, keys, tokens, user names and card holder data are masked. Network, Wi-Fi, e-mail and account settings are not requested. Serial numbers, MAC and IP addresses remain.</p>
       <${Callout} kind="sec" title="LAN security checklist">
         <ul>
           <li>Run CATvision on a trusted LAN or VLAN — do not expose its ports directly to the internet.</li>

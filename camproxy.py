@@ -64,7 +64,7 @@ def chx_put(ch, kind, body):
 _NOSUP = set()
 
 
-def cam_isapi(cid, method, path, body=None):
+def cam_isapi(cid, method, path, body=None, quiet=False):
     """Przekazuje zadanie do ISAPI kamery (digest/basic). Zwraca (kod, tekst); None gdy kamera nieosiagalna/nieskonfigurowana."""
     import urllib.request, urllib.error
     c = cams.get_cam(int(cid))
@@ -90,6 +90,8 @@ def cam_isapi(cid, method, path, body=None):
             cams.auth_fail(cid, "ISAPI 401")
             return None
         t = e.read().decode(errors="replace")
+        if quiet:
+            return e.code, t
         if method == "GET" and e.code in (403, 404) and "notSupport" in t:
             k = (int(cid), path.lower())
             if k not in _NOSUP:  # funkcja nieobslugiwana przez kamere - logujemy raz, bez tresci odpowiedzi
@@ -109,7 +111,8 @@ def cam_isapi(cid, method, path, body=None):
         print("cam_isapi ERR", cid, method, path, e.code, "REQ:", (body or "")[:3000].replace("\n", " "), "RESP:", t[:600].replace("\n", " "), flush=True)
         return e.code, t
     except Exception as e:
-        print("cam_isapi", cid, method, path, e)
+        if not quiet:
+            print("cam_isapi", cid, method, path, e)
         return None
 
 

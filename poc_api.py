@@ -82,6 +82,9 @@ def resources_json():
 
 
 _RED = [
+    # XML: <password>..</password>, <sharedKey>, <userName>; JSON z kontroli dostepu: nazwisko, karta, nr pracownika
+    (re.compile(r"(?i)(<(?:\w+:)?\w*(?:password|passwd|username|sharedkey|presharekey|secretkey|token)(?:\s[^<>]*)?>)[^<]+(?=</)"), r"\1***"),
+    (re.compile(r'(?i)("(?:name|cardNo|employeeNo(?:String)?|userName)"\s*:\s*")[^"]+(?=")'), r"\1***"),
     (re.compile(r"(?i)(\b[a-z][a-z0-9+.-]*://[^\s/:@]*):[^\s/@]+@"), r"\1:***@"),
     (re.compile(r"(?i)((?:pass(?:word|wd)?|pwd|secret|token|auth(?:orization)?|cookie|session|api[_-]?key|private[_-]?key|p256dh|vapid)[\"']?\s*[:=]\s*[\"']?)(?:(?:Basic|Bearer|Digest)\s+)?[^\s\"',;&}]+"), r"\1***"),
     (re.compile(r"(?i)\b((?:set-)?cookie|authorization)(\s*:\s*).*"), r"\1\2***"),

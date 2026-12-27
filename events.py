@@ -321,6 +321,7 @@ def cam_stream(cid):
                 if len(buf) > 65536: buf = b""
                 break
             buf = buf[i + len(txt[:e].encode()):]
+            _sample(int(cid), txt[:e])
             if isinstance(jo, dict) and jo.get("eventType") == "AccessControllerEvent":
                 a_ = jo.get("AccessControllerEvent") or {}
                 try:
@@ -343,6 +344,7 @@ def cam_stream(cid):
                 break
             xml = buf[a:b + 25].decode("utf-8", "replace")
             buf = buf[b + 25:]
+            _sample(int(cid), xml)
             et = (re.search(r"<eventType>([^<]+)</eventType>", xml) or [None, ""])[1].strip().lower()
             if et not in ("heartbeat", "videoloss", "vmd", ""):
                 try:
@@ -367,6 +369,16 @@ def cam_stream(cid):
 
 
 _STREAM_WAIT = {}
+ALERT_SAMPLES = {}      # (kamera, typ, stan, cel) -> (ts, surowa tresc) - ostatni przyklad kazdego rodzaju, do pakietu debug
+
+
+def _sample(cid, raw):
+    def f(tag):
+        m = re.search(r'[<"]%s(?:>|"\s*:\s*")([^<"]*)' % tag, raw)
+        return m.group(1).strip().lower() if m else ""
+    k = (cid, f("eventType"), f("eventState"), f("targetType") or f("detectionTarget"))
+    if k in ALERT_SAMPLES or len(ALERT_SAMPLES) < 200:
+        ALERT_SAMPLES[k] = (time.time(), raw[:6000])
 
 
 def image_loop(snapshot):
