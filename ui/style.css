@@ -1298,7 +1298,7 @@ details.ic-hist summary {
   border: 1px solid var(--line-strong);
 }
 .snap img { width: 100%; display: block; }
-.gridov { position: absolute; inset: 0; display: grid; grid-template-columns: repeat(22, 1fr); grid-template-rows: repeat(18, 1fr); touch-action: none; }
+.gridov { position: absolute; inset: 0; display: grid; grid-template-columns: repeat(22, 1fr); grid-template-rows: repeat(var(--grid-rows, 18), 1fr); touch-action: none; }
 .gridov i { border: 1px solid rgba(255, 255, 255, 0.14); cursor: crosshair; }
 .gridov i.on { background: rgba(245, 158, 11, 0.42); }
 .shape { position: absolute; inset: 0; width: 100%; height: 100%; cursor: crosshair; }
