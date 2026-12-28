@@ -1402,22 +1402,28 @@ function Snap({cid, children, onClick, box}) {
 function GridEditor({url, cid}) {
   const [xml, save, msg, setMsg] = useXml(url);
   const [cells, setCells] = useState(null);
+  const [gridLen, setGridLen] = useState(108);
   const paint = useRef(null);
   useEffect(() => {
     if (!xml) return;
     const g = txt(parseX(xml), "gridMap");
-    if (g.length !== 108) { setMsg("Unsupported grid format."); return; }
-    setCells(Array.from({length: 18 * 22}, (_, i) => { const r = Math.floor(i / 22), c = i % 22; return (parseInt(g.substr(r * 6 + (c >> 2), 1), 16) >> (3 - (c & 3)) & 1) === 1; }));
+    // kamera moze nie zwracac gridMap (starsze modele) - domyslnie cala klatka aktywna
+    const len = g.length === 108 || g.length === 90 ? g.length : 108;
+    setGridLen(len);
+    const grid = g.length === len ? g : "f".repeat(len);
+    const rows = len / 6;
+    setCells(Array.from({length: rows * 22}, (_, i) => { const r = Math.floor(i / 22), c = i % 22; return (parseInt(grid.substr(r * 6 + (c >> 2), 1), 16) >> (3 - (c & 3)) & 1) === 1; }));
   }, [xml]);
   const set = (i, v) => setCells(cs => cs[i] === v ? cs : cs.map((x, j) => j === i ? v : x));
   const doSave = () => {
     let g = "";
-    for (let r = 0; r < 18; r++) for (let q = 0; q < 6; q++) { let n = 0; for (let b = 0; b < 4; b++) { const c = q * 4 + b; n = n << 1 | (c < 22 && cells[r * 22 + c] ? 1 : 0); } g += n.toString(16); }
+    const rows = gridLen / 6;
+    for (let r = 0; r < rows; r++) for (let q = 0; q < 6; q++) { let n = 0; for (let b = 0; b < 4; b++) { const c = q * 4 + b; n = n << 1 | (c < 22 && cells[r * 22 + c] ? 1 : 0); } g += n.toString(16); }
     const d = parseX(xml); tagsOf(d, "gridMap")[0].textContent = g; save(serX(d));
   };
   if (!cells) return html`<div class="s">${msg || "Loading detection grid…"}</div>`;
   return html`<div><div class="s">Click or drag on the image to highlight the areas where motion should trigger an alert.</div>
-    <${Snap} cid=${cid}><div class="gridov" onPointerUp=${() => paint.current = null} onPointerLeave=${() => paint.current = null}>
+    <${Snap} cid=${cid}><div class="gridov" style=${"--grid-rows:" + (gridLen / 6)} onPointerUp=${() => paint.current = null} onPointerLeave=${() => paint.current = null}>
       ${cells.map((v, i) => html`<i class=${v ? "on" : ""} onPointerDown=${e => { e.preventDefault(); paint.current = !v; set(i, !v); }} onPointerEnter=${() => paint.current !== null && set(i, paint.current)}></i>`)}</div></${Snap}>
     <div class="row"><button onClick=${() => setCells(cells.map(() => true))}>Select all</button><button onClick=${() => setCells(cells.map(() => false))}>Clear</button><button class="p" onClick=${doSave}><${Ic} name="check" size=${15}/> Save area</button> <span class="s">${msg}</span></div></div>`;
 }
