@@ -29,12 +29,15 @@ def mask_file(root, cid):
     """Maska PGM 22x18 z siatki panelu (biale = aktywne). Zwraca (sciezka, udzial aktywnych) lub (None, 1) gdy brak/cala klatka."""
     g = cams.grid_get(cid)
     if not g: return None, 1.0
-    cells = cams.grid_cells(g); n = sum(map(sum, cells))
-    if n == 22 * 18 or n == 0: return None, 1.0       # cala klatka (lub pusta - nie wylaczamy detekcji calkiem)
+    cells = cams.grid_cells(g)
+    rows = len(cells)
+    cols = len(cells[0]) if cells else 0
+    n = sum(map(sum, cells))
+    if n == rows * cols or n == 0: return None, 1.0       # cala klatka (lub pusta - nie wylaczamy detekcji calkem)
     d = os.path.join(root, "masks"); os.makedirs(d, exist_ok=True)
     p = os.path.join(d, "cam%d.pgm" % cid)
-    open(p, "wb").write(b"P5\n22 18\n255\n" + bytes(255 if v else 0 for row in cells for v in row))
-    return p, n / (22 * 18)
+    open(p, "wb").write(b"P5\n%d %d\n255\n" % (cols, rows) + bytes(255 if v else 0 for row in cells for v in row))
+    return p, n / (rows * cols)
 
 
 def run_cam(c, root, thr, hold, stop):

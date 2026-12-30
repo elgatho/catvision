@@ -96,10 +96,10 @@ def _grid_db():
 
 
 def grid_set(cid, grid):
-    """gridMap z panelu: 18 wierszy x 6 znakow hex (22 bity na wiersz od lewej)."""
+    """gridMap z panelu: 18 wierszy x 6 znakow hex (108 znakow) lub 15 wierszy x 6 znakow hex (90 znakow, starsze modele)."""
     grid = (grid or "").strip().lower()
     with _grid_db() as c:
-        if re.fullmatch(r"[0-9a-f]{108}", grid):
+        if re.fullmatch(r"[0-9a-f]{90}", grid) or re.fullmatch(r"[0-9a-f]{108}", grid):
             c.execute("INSERT OR REPLACE INTO cam_grid(cam,grid) VALUES(?,?)", (int(cid), grid))
         else:
             c.execute("DELETE FROM cam_grid WHERE cam=?", (int(cid),))
@@ -112,8 +112,10 @@ def grid_get(cid):
 
 
 def grid_cells(grid):
-    """-> lista 18 wierszy po 22 wartosci 0/1."""
-    return [[(int(grid[r * 6:(r + 1) * 6], 16) >> (23 - x)) & 1 for x in range(22)] for r in range(18)]
+    """-> lista wierszy po 22 wartosci 0/1. Obsluguje 108 znakow (18 wierszy) i 90 znakow (15 wierszy, starsze modele)."""
+    grid = (grid or "").strip().lower()
+    rows = len(grid) // 6   # 18 dla 108, 15 dla 90
+    return [[(int(grid[r * 6:(r + 1) * 6], 16) >> (23 - x)) & 1 for x in range(22)] for r in range(rows)]
 
 
 def _stall_db():
