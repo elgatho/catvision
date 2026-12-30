@@ -224,7 +224,7 @@ def timeline_json(cam, day):
     ev = []
     try:
         c = _dbm.connect(os.path.join(playback.REC_DIR, "events.db"))
-        ev = [list(r) for r in c.execute("SELECT type,start,end FROM ev WHERE cam=? AND end>=? AND start<=? ORDER BY start", (cam, t0, t1))]
+        ev = [list(r) for r in c.execute("SELECT type,start,end,COALESCE(target_type,'') FROM ev WHERE cam=? AND end>=? AND start<=? ORDER BY start", (cam, t0, t1))]
     except Exception:
         pass
     pre = 5
@@ -264,6 +264,6 @@ def events_json(cam=None, typ=None, t0=None, t1=None, before_id=None, limit=50):
     if t0: w.append("end>=?"); a.append(float(t0))
     if t1: w.append("start<=?"); a.append(float(t1))
     if before_id: w.append("id<?"); a.append(int(before_id))
-    rows = c.execute("SELECT id,cam,type,start,end FROM ev WHERE " + " AND ".join(w) + " ORDER BY id DESC LIMIT ?", a + [min(int(limit), 200)]).fetchall()
+    rows = c.execute("SELECT id,cam,type,start,end,target_type FROM ev WHERE " + " AND ".join(w) + " ORDER BY id DESC LIMIT ?", a + [min(int(limit), 200)]).fetchall()
     types = [r[0] for r in c.execute("SELECT DISTINCT type FROM ev WHERE type!='hb' ORDER BY type")]
-    return json.dumps({"events": [{"id": r[0], "cam": r[1], "type": r[2], "start": r[3], "end": r[4]} for r in rows], "types": types})
+    return json.dumps({"events": [{"id": r[0], "cam": r[1], "type": r[2], "start": r[3], "end": r[4], "target_type": r[5] or ""} for r in rows], "types": types})

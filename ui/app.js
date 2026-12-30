@@ -1217,7 +1217,7 @@ function Events() {
     ${err && html`<div class="err" style="margin-bottom:10px">${err}</div>`}
     <div class="evlist">
       ${list.map(e => html`<a class="evrow" key=${e.id} href="javascript:void 0" onClick=${() => open(e)}>
-        <span class="evt"><span class="evdot" style=${"background:" + evCol(e.type)}></span>${evName(e.type)}</span>
+        <span class="evt"><span class="evdot" style=${"background:" + evCol(e.type)}></span>${evName(e.type)}${e.target_type ? html`<span class="evtag">${e.target_type.charAt(0).toUpperCase() + e.target_type.slice(1)}</span>` : ""}</span>
         <span class="evc">${cn(e.cam)}</span>
         <span class="evw">${new Date(e.start * 1000).toLocaleString([], {day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit"})}</span>
         <span class="evd">${Math.max(0, Math.round(e.end - e.start))} s</span>
@@ -1334,7 +1334,7 @@ function Playback() {
       </div>
       <div class="tl" onClick=${click} onWheel=${wheel}>
         ${tl.rec.map(([a, b]) => html`<i class="rec" style=${"left:" + x(a) + "%;width:" + Math.max(0.15, x(b) - x(a)) + "%"}></i>`)}
-        ${evs.map(([ty, a, b]) => html`<i class="evm" title=${evName(ty) + " " + hms(a)} onClick=${e => { e.stopPropagation(); start(a - preSec); }} style=${"background:" + evCol(ty) + ";left:" + x(a) + "%;width:" + Math.max(0.3, x(b) - x(a)) + "%"}></i>`)}
+        ${evs.map(([ty, a, b, tt]) => html`<i class="evm evm-tt-${tt || 'basic'}" title=${evName(ty) + (tt && tt !== "basic" ? " (" + tt.charAt(0).toUpperCase() + tt.slice(1) + ")" : "") + " " + hms(a)} onClick=${e => { e.stopPropagation(); start(a - preSec); }} style=${"background:" + evCol(ty) + ";left:" + x(a) + "%;width:" + Math.max(0.3, x(b) - x(a)) + "%"}></i>`)}
         ${ticks.map(t => html`<b class="tk" style=${"left:" + x(t) + "%"}><span>${tlab(t)}</span></b>`)}
         ${sel[0] != null && sel[1] != null && sel[1] > sel[0] && html`<i class="selr" style=${"left:" + x(sel[0]) + "%;width:" + (x(sel[1]) - x(sel[0])) + "%"}></i>`}
         ${pos != null && pos >= w0 && pos <= w0 + span && html`<u class="cur" style=${"left:" + x(pos) + "%"}></u>`}

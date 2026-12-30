@@ -156,7 +156,9 @@ _EV_OPEN = {}
 def _evdb():
     import sqlite3
     c = _dbm.connect(os.path.join(playback.REC_DIR, "events.db"))
-    c.execute("CREATE TABLE IF NOT EXISTS ev(id INTEGER PRIMARY KEY, cam INTEGER, type TEXT, start REAL, end REAL)")
+    c.execute("CREATE TABLE IF NOT EXISTS ev(id INTEGER PRIMARY KEY, cam INTEGER, type TEXT, start REAL, end REAL, target_type TEXT DEFAULT '')")
+    try: c.execute("ALTER TABLE ev ADD COLUMN target_type TEXT DEFAULT ''")
+    except sqlite3.OperationalError: pass
     c.execute("CREATE TABLE IF NOT EXISTS src(cam INTEGER PRIMARY KEY, ts REAL)")
     return c
 
@@ -168,10 +170,23 @@ _EV_META = {}    # (cam, typ) -> [start, odnowienia, ostatnie active]
 _EV_MUTE = {}    # (cam, typ) -> do kiedy ignorowac 'active'
 
 
-def cam_ev_record(cid, et, state):
+def parse_target_type(xml):
+    """Typ celu detekcji z alertu kamery ('human'/'vehicle'/'basic'):
+    - kamera 4 (I91DM): <targetType>vehicle</targetType> na poziomie glownym
+    - kamera 1 (DS-2CD2386G2): <detectionTarget>human</detectionTarget> w DetectionRegionEntry
+    Brak celu = 'basic'."""
+    tt = (re.search(r"<targetType>([^<]+)</targetType>", xml) or [None, ""])[1]
+    if not tt:
+        tt = (re.search(r"<detectionTarget>([^<]+)</detectionTarget>", xml) or [None, ""])[1]
+    return (tt or "basic").strip().lower()
+
+
+def cam_ev_record(cid, et, state, target_type=None):
     """Zdarzenie z kamery -> events.db (podstawa nagrywania/capture); heartbeat src.ts informuje motion.py, ze FFmpeg nie jest potrzebny.
-    Zdarzenie trwa maks. EV_MAX_S: kamera zglaszajaca ruch bez przerwy (np. bez 'inactive') trzymala by segmenty dobami."""
+    Zdarzenie trwa maks. EV_MAX_S: kamera zglaszajaca ruch bez przerwy (np. bez 'inactive') trzymala by segmenty dobami.
+    target_type: 'human', 'vehicle' lub 'basic' gdy kamera nie zgłasza celu detekcji."""
     now = time.time(); typ = {"vmd": "vmd"}.get(et, et)
+    tt = (target_type or "basic").strip().lower()
     try:
         c = _evdb()
         c.execute("INSERT OR REPLACE INTO src(cam,ts) VALUES(?,?)", (cid, now))
@@ -183,24 +198,38 @@ def cam_ev_record(cid, et, state):
             m0 = _EV_META.get(k)
             if i and m0 and now - m0[2] > EV_GAP_S:
                 # kamera nie wyslala 'inactive' (np. tylko pojedyncze 'active'): stare zdarzenie konczy sie na ostatnim 'active'
-                c.execute("UPDATE ev SET end=? WHERE id=?", (m0[2] + 10, i)); _EV_OPEN.pop(k, None); _EV_META.pop(k, None)
+                # (basic nie nadpisuje wczesniej wykrytego typu celu - jak przy odnowieniach)
+                if tt != "basic":
+                    c.execute("UPDATE ev SET end=?, target_type=? WHERE id=?", (m0[2] + 10, tt, i))
+                else:
+                    c.execute("UPDATE ev SET end=? WHERE id=?", (m0[2] + 10, i))
+                _EV_OPEN.pop(k, None); _EV_META.pop(k, None)
                 print(f"zdarzenie kamera {cid} {typ} zakonczone bez 'inactive' po {m0[2] - m0[0]:.0f} s (odnowien: {m0[1]}); nowe po przerwie {now - m0[2]:.0f} s", flush=True)
                 i = None
             if i:
                 m = _EV_META.setdefault(k, [now, 0, now]); m[1] += 1; m[2] = now
-                if EV_MAX_S and now - m[0] >= EV_MAX_S:
-                    c.execute("UPDATE ev SET end=? WHERE id=?", (now, i)); _EV_OPEN.pop(k, None); _EV_META.pop(k, None)
+                # zachowaj wykryty typ celu (human/vehicle) przez caly czas trwania zdarzenia:
+                # jesli nowy alert nie ma typu (basic), nie nadpisuj wczesniej wykrytego typu
+                cut = bool(EV_MAX_S) and now - m[0] >= EV_MAX_S
+                end = now if cut else now + 10
+                if tt != "basic":
+                    c.execute("UPDATE ev SET end=?, target_type=? WHERE id=?", (end, tt, i))
+                else:
+                    c.execute("UPDATE ev SET end=? WHERE id=?", (end, i))
+                if cut:
+                    _EV_OPEN.pop(k, None); _EV_META.pop(k, None)
                     _EV_MUTE[k] = now + EV_COOLDOWN_S
                     print(f"zdarzenie kamera {cid} {typ} uciete po {now - m[0]:.0f} s (odnowien: {m[1]}, kamera nie wysyla 'inactive'); "
                           f"kolejne ignorowane {EV_COOLDOWN_S:.0f} s", flush=True)
-                else:
-                    c.execute("UPDATE ev SET end=? WHERE id=?", (now + 10, i))
             else:
-                _EV_OPEN[k] = c.execute("INSERT INTO ev(cam,type,start,end) VALUES(?,?,?,?)", (cid, typ, now, now + 10)).lastrowid
+                _EV_OPEN[k] = c.execute("INSERT INTO ev(cam,type,start,end,target_type) VALUES(?,?,?,?,?)", (cid, typ, now, now + 10, tt)).lastrowid
                 _EV_META[k] = [now, 0, now]
         elif k in _EV_OPEN:
             m = _EV_META.pop(k, [now, 0, now])
-            c.execute("UPDATE ev SET end=? WHERE id=?", (now, _EV_OPEN.pop(k)))
+            if tt != "basic":
+                c.execute("UPDATE ev SET end=?, target_type=? WHERE id=?", (now, tt, _EV_OPEN.pop(k)))
+            else:
+                c.execute("UPDATE ev SET end=? WHERE id=?", (now, _EV_OPEN.pop(k)))
             if now - m[0] >= 60: print(f"zdarzenie kamera {cid} {typ} zakonczone po {now - m[0]:.0f} s (odnowien: {m[1]})", flush=True)
         c.commit(); c.close()
     except Exception as e:
@@ -357,14 +386,15 @@ def cam_stream(cid):
             t = _FWD_EVT.get(et)
             if et in ("facedetection", "facesnap", "facecapture"):
                 face_ts, face_et = time.time(), et
+            tt = parse_target_type(xml)
             if et in _FWD_EVT:
-                cam_ev_record(int(cid), et, st)
+                cam_ev_record(int(cid), et, st, target_type=tt)
             elif et:
                 cam_ev_record(int(cid), "hb", "inactive")      # heartbeat/inne - tylko odnawia src.ts
             if t:
                 mqttha.event(int(cid), t, st)
             if t and st == "active":
-                print("cam event", cid, et, flush=True)
+                print("cam event", cid, et, tt, flush=True)
                 push_alert(int(cid), t)
 
 
