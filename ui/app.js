@@ -554,14 +554,14 @@ function StorageMgmt() {
   const load = () => Promise.all([api("/poc/storage"), api("/poc/status")]).then(([st, sx]) => {
     setS(st); setCams(sx.cams || []);
     const d = {}; st.disks.forEach(x => { const q = x.settings || {}; d[x.name] = {property: q.property || "RW", loop: !!q.loop, keep_days: q.keep_days || 0, quota_gb: q.quota_gb || 0, min_free_gb: q.min_free_gb || 0}; }); setDd(d);
-    const c = {}; (sx.cams || []).forEach(k => { const q = (st.cams || {})[k.id] || {}; c[k.id] = {disk: q.disk || "auto", keep: q.keep_days || "", cont: q.cont_hours || ""}; }); setCc(c);
+    const c = {}; (sx.cams || []).forEach(k => { const q = (st.cams || {})[k.id] || {}; c[k.id] = {disk: q.disk || "auto", keep: q.keep_days || "", cont: q.cont_hours || "", audio: !!q.audio}; }); setCc(c);
   }, e => setMsg("Cannot read: " + e.message));
   useEffect(() => { load(); const t = setInterval(() => api("/poc/storage").then(setS, () => {}), 10000); return () => clearInterval(t); }, []);
   const put = o => api("/poc/storage", {method: "PUT", headers: {"Content-Type": "application/json"}, body: JSON.stringify(o)});
   const save = async () => {
     try {
       for (const [n, v] of Object.entries(dd)) await put({disk: n, settings: {property: v.property, loop: v.loop, keep_days: +v.keep_days || 0, quota_gb: +v.quota_gb || 0, min_free_gb: +v.min_free_gb || 0}});
-      for (const [id, v] of Object.entries(cc)) await put({cam: +id, disk: v.disk, keep_days: v.keep === "" ? null : +v.keep, cont_hours: v.cont === "" ? null : +v.cont});
+      for (const [id, v] of Object.entries(cc)) await put({cam: +id, disk: v.disk, keep_days: v.keep === "" ? null : +v.keep, cont_hours: v.cont === "" ? null : +v.cont, audio: v.audio});
       setMsg("Saved."); load();
     } catch (e) { setMsg("Save failed: " + e.message); }
   };
@@ -592,11 +592,12 @@ function StorageMgmt() {
     <p class="s" style="margin-top:8px">With <b>Overwrite</b> enabled, the oldest video is automatically removed when a disk fills up. Set 0 for no age or quota limit.</p>
 
     <h2>Per-camera retention</h2>
-    <div class="tbl-wrap"><table class="tbl"><thead><tr><th>Camera</th><th>Assigned disk</th><th>Keep (days, blank = disk default)</th><th>Full continuous (hours, 0 = off)</th></tr></thead><tbody>
+    <div class="tbl-wrap"><table class="tbl"><thead><tr><th>Camera</th><th>Assigned disk</th><th>Keep (days, blank = disk default)</th><th>Full continuous (hours, 0 = off)</th><th>Audio recording</th></tr></thead><tbody>
       ${cams.map(k => cc[k.id] && html`<tr key=${k.id}><td><b>${k.name || "Camera " + k.id}</b> <span class="s">#${k.id}</span></td>
         <td><select value=${cc[k.id].disk} onChange=${e => setCc(o => ({...o, [k.id]: {...o[k.id], disk: e.target.value}}))}><option value="auto">Auto</option>${S.disks.map(d => html`<option value=${d.name}>${d.name}</option>`)}</select></td>
         <td><input class="num" type="number" min="0" step="0.5" value=${cc[k.id].keep} onInput=${e => setCc(o => ({...o, [k.id]: {...o[k.id], keep: e.target.value}}))}/></td>
-        <td><input class="num" type="number" min="0" step="1" value=${cc[k.id].cont} onInput=${e => setCc(o => ({...o, [k.id]: {...o[k.id], cont: e.target.value}}))}/></td></tr>`)}
+        <td><input class="num" type="number" min="0" step="1" value=${cc[k.id].cont} onInput=${e => setCc(o => ({...o, [k.id]: {...o[k.id], cont: e.target.value}}))}/></td>
+        <td><label class="chk"><input type="checkbox" checked=${cc[k.id].audio} onChange=${e => setCc(o => ({...o, [k.id]: {...o[k.id], audio: e.target.checked}}))}/> Record audio</label></td></tr>`)}
     </tbody></table></div>
     <div class="row"><button class="p" onClick=${save}><${Ic} name="check" size=${15}/> Save storage settings</button> <span class="s">${msg}</span></div>
     ${confirmModal}
