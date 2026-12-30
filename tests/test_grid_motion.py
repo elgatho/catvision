@@ -7,7 +7,7 @@ import os, sys, tempfile, re
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-import cams, motion
+import cams, motion, events, playback
 
 
 def _grid_108():
@@ -147,6 +147,198 @@ def test_mask_file_no_grid_returns_none():
             assert share == 1.0
         finally:
             cams.DB = old_db
+
+
+# ---------- Motion detection target type tagging tests ----------
+
+def test_cam_ev_record_stores_target_type():
+    """cam_ev_record stores target_type in events.db."""
+    old_rec_dir = playback.REC_DIR
+    old_cams_db = cams.DB
+    with tempfile.TemporaryDirectory() as temp_dir:
+        playback.REC_DIR = temp_dir
+        cams.DB = os.path.join(temp_dir, "nvr.db")
+        try:
+            events._EV_OPEN.clear(); events._EV_META.clear()
+            events.cam_ev_record(1, "vmd", "active", target_type="vehicle")
+            c = events._evdb()
+            r = c.execute("SELECT target_type FROM ev WHERE cam=1 AND type='vmd'").fetchone()
+            c.close()
+            assert r is not None, "event should be stored"
+            assert r[0] == "vehicle", f"expected target_type='vehicle', got {r[0]}"
+        finally:
+            playback.REC_DIR = old_rec_dir
+            cams.DB = old_cams_db
+
+
+def test_cam_ev_record_defaults_to_basic():
+    """cam_ev_record defaults target_type to 'basic' when not provided."""
+    old_rec_dir = playback.REC_DIR
+    old_cams_db = cams.DB
+    with tempfile.TemporaryDirectory() as temp_dir:
+        playback.REC_DIR = temp_dir
+        cams.DB = os.path.join(temp_dir, "nvr.db")
+        try:
+            events._EV_OPEN.clear(); events._EV_META.clear()
+            events.cam_ev_record(1, "vmd", "active")
+            c = events._evdb()
+            r = c.execute("SELECT target_type FROM ev WHERE cam=1 AND type='vmd'").fetchone()
+            c.close()
+            assert r is not None, "event should be stored"
+            assert r[0] == "basic", f"expected target_type='basic', got {r[0]}"
+        finally:
+            playback.REC_DIR = old_rec_dir
+            cams.DB = old_cams_db
+
+
+def test_cam_ev_record_preserves_target_type_on_renewal():
+    """An ongoing event keeps its detected target_type when a basic alert renews it."""
+    old_rec_dir = playback.REC_DIR
+    old_cams_db = cams.DB
+    with tempfile.TemporaryDirectory() as temp_dir:
+        playback.REC_DIR = temp_dir
+        cams.DB = os.path.join(temp_dir, "nvr.db")
+        try:
+            events._EV_OPEN.clear(); events._EV_META.clear()
+            # First alert with vehicle type
+            events.cam_ev_record(1, "vmd", "active", target_type="vehicle")
+            # Renewal without target type (basic) - should preserve vehicle
+            events.cam_ev_record(1, "vmd", "active", target_type="basic")
+            c = events._evdb()
+            r = c.execute("SELECT target_type FROM ev WHERE cam=1 AND type='vmd'").fetchone()
+            c.close()
+            assert r is not None, "event should be stored"
+            assert r[0] == "vehicle", f"expected target_type='vehicle' (preserved), got {r[0]}"
+        finally:
+            playback.REC_DIR = old_rec_dir
+            cams.DB = old_cams_db
+
+
+def test_cam_ev_record_updates_target_type_on_new_detection():
+    """A new detection type during an ongoing event updates the stored type."""
+    old_rec_dir = playback.REC_DIR
+    old_cams_db = cams.DB
+    with tempfile.TemporaryDirectory() as temp_dir:
+        playback.REC_DIR = temp_dir
+        cams.DB = os.path.join(temp_dir, "nvr.db")
+        try:
+            events._EV_OPEN.clear(); events._EV_META.clear()
+            # First alert basic
+            events.cam_ev_record(1, "vmd", "active", target_type="basic")
+            # Renewal with vehicle type - should update to vehicle
+            events.cam_ev_record(1, "vmd", "active", target_type="vehicle")
+            c = events._evdb()
+            r = c.execute("SELECT target_type FROM ev WHERE cam=1 AND type='vmd'").fetchone()
+            c.close()
+            assert r is not None, "event should be stored"
+            assert r[0] == "vehicle", f"expected target_type='vehicle' (updated), got {r[0]}"
+        finally:
+            playback.REC_DIR = old_rec_dir
+            cams.DB = old_cams_db
+
+
+# ---------- Target type XML parsing tests ----------
+
+def test_parse_target_type_targetTag():
+    """Camera 4 (I91DM): <targetType> at top level."""
+    assert events.parse_target_type("<Event><targetType>vehicle</targetType></Event>") == "vehicle"
+
+
+def test_parse_target_type_detectionTarget():
+    """Camera 1 (DS-2CD2386G2): <detectionTarget> inside DetectionRegionEntry."""
+    xml = "<Event><DetectionRegionEntry><detectionTarget>human</detectionTarget></DetectionRegionEntry></Event>"
+    assert events.parse_target_type(xml) == "human"
+
+
+def test_parse_target_type_prefers_targetType():
+    """When both tags are present, top-level <targetType> wins."""
+    xml = "<Event><targetType>vehicle</targetType><detectionTarget>human</detectionTarget></Event>"
+    assert events.parse_target_type(xml) == "vehicle"
+
+
+def test_parse_target_type_missing_returns_basic():
+    assert events.parse_target_type("<Event><something>else</something></Event>") == "basic"
+    assert events.parse_target_type("") == "basic"
+
+
+def test_parse_target_type_normalizes_case_and_whitespace():
+    assert events.parse_target_type("<targetType> Vehicle </targetType>") == "vehicle"
+    assert events.parse_target_type("<targetType>HUMAN</targetType>") == "human"
+
+
+def test_cam_ev_record_gap_close_preserves_target_type():
+    """An event closed after a gap (camera never sent 'inactive') keeps its detected
+    target_type when the closing alert is basic; the new event starts as basic."""
+    old_rec_dir = playback.REC_DIR
+    old_cams_db = cams.DB
+    with tempfile.TemporaryDirectory() as temp_dir:
+        playback.REC_DIR = temp_dir
+        cams.DB = os.path.join(temp_dir, "nvr.db")
+        try:
+            events._EV_OPEN.clear(); events._EV_META.clear(); events._EV_MUTE.clear()
+            events.cam_ev_record(1, "vmd", "active", target_type="vehicle")
+            old_id = events._EV_OPEN[(1, "vmd")]
+            # simulate a gap longer than EV_GAP_S since the last 'active'
+            events._EV_META[(1, "vmd")][2] -= events.EV_GAP_S + 100
+            events.cam_ev_record(1, "vmd", "active", target_type="basic")   # closes the old event
+            new_id = events._EV_OPEN[(1, "vmd")]
+            c = events._evdb()
+            old_tt = c.execute("SELECT target_type FROM ev WHERE id=?", (old_id,)).fetchone()[0]
+            new_tt = c.execute("SELECT target_type FROM ev WHERE id=?", (new_id,)).fetchone()[0]
+            c.close()
+            assert old_tt == "vehicle", f"closed event should keep 'vehicle', got {old_tt!r}"
+            assert new_tt == "basic", f"new event should be 'basic', got {new_tt!r}"
+            assert new_id != old_id
+        finally:
+            playback.REC_DIR = old_rec_dir
+            cams.DB = old_cams_db
+
+
+# ---------- target_type exposure through the JSON API ----------
+
+def _tagged_events_db(temp_dir):
+    """events.db in temp_dir with one tagged event for cam 1 at 'now'."""
+    playback.REC_DIR = temp_dir
+    events._EV_OPEN.clear(); events._EV_META.clear()
+    events.cam_ev_record(1, "vmd", "active", target_type="vehicle")
+    events.cam_ev_record(1, "vmd", "inactive")
+    return events._evdb()
+
+
+def test_events_json_includes_target_type():
+    import json as _json
+    import poc_api
+    old_rec_dir = playback.REC_DIR
+    old_cams_db = cams.DB
+    with tempfile.TemporaryDirectory() as temp_dir:
+        cams.DB = os.path.join(temp_dir, "nvr.db")
+        try:
+            c = _tagged_events_db(temp_dir); c.close()
+            out = _json.loads(poc_api.events_json(cam="1"))
+            assert out["events"], "expected at least one event"
+            assert out["events"][0]["target_type"] == "vehicle", out["events"][0]
+        finally:
+            playback.REC_DIR = old_rec_dir
+            cams.DB = old_cams_db
+
+
+def test_timeline_json_includes_target_type():
+    import json as _json
+    import time as _time
+    import poc_api
+    old_rec_dir = playback.REC_DIR
+    old_cams_db = cams.DB
+    with tempfile.TemporaryDirectory() as temp_dir:
+        cams.DB = os.path.join(temp_dir, "nvr.db")
+        try:
+            c = _tagged_events_db(temp_dir); c.close()
+            day = _time.strftime("%Y-%m-%d", _time.localtime())
+            out = _json.loads(poc_api.timeline_json(1, day))
+            assert out["ev"], "expected at least one event on the timeline"
+            assert out["ev"][0][3] == "vehicle", out["ev"][0]   # 4th column = target_type
+        finally:
+            playback.REC_DIR = old_rec_dir
+            cams.DB = old_cams_db
 
 
 if __name__ == "__main__":
