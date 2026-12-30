@@ -554,14 +554,14 @@ function StorageMgmt() {
   const load = () => Promise.all([api("/poc/storage"), api("/poc/status")]).then(([st, sx]) => {
     setS(st); setCams(sx.cams || []);
     const d = {}; st.disks.forEach(x => { const q = x.settings || {}; d[x.name] = {property: q.property || "RW", loop: !!q.loop, keep_days: q.keep_days || 0, quota_gb: q.quota_gb || 0, min_free_gb: q.min_free_gb || 0}; }); setDd(d);
-    const c = {}; (sx.cams || []).forEach(k => { const q = (st.cams || {})[k.id] || {}; c[k.id] = {disk: q.disk || "auto", keep: q.keep_days || "", cont: q.cont_hours || ""}; }); setCc(c);
+    const c = {}; (sx.cams || []).forEach(k => { const q = (st.cams || {})[k.id] || {}; c[k.id] = {disk: q.disk || "auto", keep: q.keep_days || "", cont: q.cont_hours || "", audio: !!q.audio}; }); setCc(c);
   }, e => setMsg("Cannot read: " + e.message));
   useEffect(() => { load(); const t = setInterval(() => api("/poc/storage").then(setS, () => {}), 10000); return () => clearInterval(t); }, []);
   const put = o => api("/poc/storage", {method: "PUT", headers: {"Content-Type": "application/json"}, body: JSON.stringify(o)});
   const save = async () => {
     try {
       for (const [n, v] of Object.entries(dd)) await put({disk: n, settings: {property: v.property, loop: v.loop, keep_days: +v.keep_days || 0, quota_gb: +v.quota_gb || 0, min_free_gb: +v.min_free_gb || 0}});
-      for (const [id, v] of Object.entries(cc)) await put({cam: +id, disk: v.disk, keep_days: v.keep === "" ? null : +v.keep, cont_hours: v.cont === "" ? null : +v.cont});
+      for (const [id, v] of Object.entries(cc)) await put({cam: +id, disk: v.disk, keep_days: v.keep === "" ? null : +v.keep, cont_hours: v.cont === "" ? null : +v.cont, audio: v.audio});
       setMsg("Saved."); load();
     } catch (e) { setMsg("Save failed: " + e.message); }
   };
@@ -592,11 +592,12 @@ function StorageMgmt() {
     <p class="s" style="margin-top:8px">With <b>Overwrite</b> enabled, the oldest video is automatically removed when a disk fills up. Set 0 for no age or quota limit.</p>
 
     <h2>Per-camera retention</h2>
-    <div class="tbl-wrap"><table class="tbl"><thead><tr><th>Camera</th><th>Assigned disk</th><th>Keep (days, blank = disk default)</th><th>Full continuous (hours, 0 = off)</th></tr></thead><tbody>
+    <div class="tbl-wrap"><table class="tbl"><thead><tr><th>Camera</th><th>Assigned disk</th><th>Keep (days, blank = disk default)</th><th>Full continuous (hours, 0 = off)</th><th>Audio recording</th></tr></thead><tbody>
       ${cams.map(k => cc[k.id] && html`<tr key=${k.id}><td><b>${k.name || "Camera " + k.id}</b> <span class="s">#${k.id}</span></td>
         <td><select value=${cc[k.id].disk} onChange=${e => setCc(o => ({...o, [k.id]: {...o[k.id], disk: e.target.value}}))}><option value="auto">Auto</option>${S.disks.map(d => html`<option value=${d.name}>${d.name}</option>`)}</select></td>
         <td><input class="num" type="number" min="0" step="0.5" value=${cc[k.id].keep} onInput=${e => setCc(o => ({...o, [k.id]: {...o[k.id], keep: e.target.value}}))}/></td>
-        <td><input class="num" type="number" min="0" step="1" value=${cc[k.id].cont} onInput=${e => setCc(o => ({...o, [k.id]: {...o[k.id], cont: e.target.value}}))}/></td></tr>`)}
+        <td><input class="num" type="number" min="0" step="1" value=${cc[k.id].cont} onInput=${e => setCc(o => ({...o, [k.id]: {...o[k.id], cont: e.target.value}}))}/></td>
+        <td><label class="chk"><input type="checkbox" checked=${cc[k.id].audio} onChange=${e => setCc(o => ({...o, [k.id]: {...o[k.id], audio: e.target.checked}}))}/> Record audio</label></td></tr>`)}
     </tbody></table></div>
     <div class="row"><button class="p" onClick=${save}><${Ic} name="check" size=${15}/> Save storage settings</button> <span class="s">${msg}</span></div>
     ${confirmModal}
@@ -1217,7 +1218,7 @@ function Events() {
     ${err && html`<div class="err" style="margin-bottom:10px">${err}</div>`}
     <div class="evlist">
       ${list.map(e => html`<a class="evrow" key=${e.id} href="javascript:void 0" onClick=${() => open(e)}>
-        <span class="evt"><span class="evdot" style=${"background:" + evCol(e.type)}></span>${evName(e.type)}</span>
+        <span class="evt"><span class="evdot" style=${"background:" + evCol(e.type)}></span>${evName(e.type)}${e.target_type ? html`<span class="evtag">${e.target_type.charAt(0).toUpperCase() + e.target_type.slice(1)}</span>` : ""}</span>
         <span class="evc">${cn(e.cam)}</span>
         <span class="evw">${new Date(e.start * 1000).toLocaleString([], {day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit"})}</span>
         <span class="evd">${Math.max(0, Math.round(e.end - e.start))} s</span>
@@ -1297,7 +1298,15 @@ function Playback() {
   const start = (t, sp = speed, au = audio) => { t0ref.current = Date.now(); setPausedAt(null); setPos(t); setPlay({t, speed: sp, audio: au, k: Math.random()}); };
   const togglePause = () => { if (play) { setPausedAt(pos || play.t); setPlay(null); } else if (pausedAt != null) { start(pausedAt, speed, audio); } };
   const toggleAudio = () => { const na = !audio; setAudio(na); if (play) start(pos || play.t, speed, na); };
-  const click = e => { const r = e.currentTarget.getBoundingClientRect(); start(w0 + (e.clientX - r.left) / r.width * span); };
+  const click = e => {
+    const r = e.currentTarget.getBoundingClientRect();
+    const clickPos = w0 + (e.clientX - r.left) / r.width * span;
+    // W srodku nagrania: odtwarzaj od miejsca klikniecia; w luki pomiedzy segmentami:
+    // przeskocz do poczatku nastepnego segmentu (tak sam startuje strumien)
+    const inRec = tl.rec.some(v => v[0] <= clickPos && v[1] >= clickPos);
+    const nextRec = inRec ? null : tl.rec.find(v => v[0] > clickPos);
+    start(nextRec ? nextRec[0] : clickPos);
+  };
   const evs = tl.ev.filter(v => !evf || evKey(v[0]) === evf);
   const evTypes = {}; tl.ev.forEach(v => { const k = evKey(v[0]); evTypes[k] = (evTypes[k] || 0) + 1; });
   const preSec = tl.pre || 0;
@@ -1334,7 +1343,7 @@ function Playback() {
       </div>
       <div class="tl" onClick=${click} onWheel=${wheel}>
         ${tl.rec.map(([a, b]) => html`<i class="rec" style=${"left:" + x(a) + "%;width:" + Math.max(0.15, x(b) - x(a)) + "%"}></i>`)}
-        ${evs.map(([ty, a, b]) => html`<i class="evm" title=${evName(ty) + " " + hms(a)} onClick=${e => { e.stopPropagation(); start(a - preSec); }} style=${"background:" + evCol(ty) + ";left:" + x(a) + "%;width:" + Math.max(0.3, x(b) - x(a)) + "%"}></i>`)}
+        ${evs.map(([ty, a, b, tt]) => html`<i class="evm evm-tt-${tt || 'basic'}" title=${evName(ty) + (tt && tt !== "basic" ? " (" + tt.charAt(0).toUpperCase() + tt.slice(1) + ")" : "") + " " + hms(a)} onClick=${e => { e.stopPropagation(); start(a - preSec); }} style=${"background:" + evCol(ty) + ";left:" + x(a) + "%;width:" + Math.max(0.3, x(b) - x(a)) + "%"}></i>`)}
         ${ticks.map(t => html`<b class="tk" style=${"left:" + x(t) + "%"}><span>${tlab(t)}</span></b>`)}
         ${sel[0] != null && sel[1] != null && sel[1] > sel[0] && html`<i class="selr" style=${"left:" + x(sel[0]) + "%;width:" + (x(sel[1]) - x(sel[0])) + "%"}></i>`}
         ${pos != null && pos >= w0 && pos <= w0 + span && html`<u class="cur" style=${"left:" + x(pos) + "%"}></u>`}

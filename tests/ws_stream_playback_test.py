@@ -12,7 +12,7 @@ import ws_stream
 
 
 class StreamPlaybackTest(unittest.TestCase):
-    def run_playback(self, codec, speed=1.0, transcode=False, probe_returncode=0, probe_error=None):
+    def run_playback(self, codec, speed=1.0, transcode=False, probe_returncode=0, probe_error=None, aud=False):
         extra = (bytes([1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 120]).hex()
                  if codec == "hevc" else "0142c01f")
         probe_data = {"streams": [{
@@ -30,7 +30,7 @@ class StreamPlaybackTest(unittest.TestCase):
              patch.object(ws_stream.threading, "Thread"):
             if probe_error:
                 ffprobe.side_effect = probe_error
-            ws_stream.stream_playback(object(), 201, "start", speed, transcode)
+            ws_stream.stream_playback(object(), 201, "start", speed, transcode, aud)
         return popen.call_args.args[0], send.call_args_list[0].args[1].decode(), ffprobe.call_count
 
     def test_native_h264_and_hevc_playback_copy_video(self):
@@ -76,7 +76,32 @@ class StreamPlaybackTest(unittest.TestCase):
                         sock,
                         "/201?fmp4=1&start=2026-01-01T00:00:00&speed=1" + query,
                     )
-                stream.assert_called_once_with(sock, 201, "2026-01-01T00:00:00", 1.0, transcode)
+                stream.assert_called_once_with(sock, 201, "2026-01-01T00:00:00", 1.0, transcode, False)
+
+    def test_playback_query_passes_audio_flag(self):
+        for query, aud in (("", False), ("&audio=1", True)):
+            with self.subTest(aud=aud):
+                sock = object()
+                with patch.object(ws_stream, "stream_playback") as stream:
+                    ws_stream.stream_fmp4(
+                        sock,
+                        "/201?fmp4=1&start=2026-01-01T00:00:00&speed=1" + query,
+                    )
+                stream.assert_called_once_with(sock, 201, "2026-01-01T00:00:00", 1.0, False, aud)
+
+    def test_audio_disabled_strips_audio(self):
+        command, codec_header, _ = self.run_playback("h264", aud=False)
+        self.assertIn("-an", command)
+        self.assertNotIn("mp4a", codec_header)
+
+    def test_audio_enabled_maps_and_encodes_aac(self):
+        for native in (True, False):
+            with self.subTest(native=native):
+                command, codec_header, _ = self.run_playback("h264", transcode=not native, aud=True)
+                maps = [command[i + 1] for i, a in enumerate(command) if a == "-map"]
+                self.assertIn("0:a:0?", maps)
+                self.assertEqual(command[command.index("-c:a") + 1], "aac")
+                self.assertEqual(codec_header, "avc1.42C01F,mp4a.40.2" if native else "avc1.42C028,mp4a.40.2")
 
 
 if __name__ == "__main__":

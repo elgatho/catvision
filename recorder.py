@@ -23,9 +23,11 @@ def rtsp_url(c, stream):
     return cams.rtsp_url(c, c["id"] * 100 + stream)
 
 
-def start_ff(c, disk_path, seg, stream=1):
+def start_ff(c, disk_path, seg, stream=1, audio=False):
+    """Record camera video to MKV segments. Audio included only when enabled."""
     d = os.path.join(disk_path, f"cam{c['id']}"); os.makedirs(d, exist_ok=True)
-    cmd = [FFMPEG, "-loglevel", "error", *camsrc.input_args(c, c["id"] * 100 + stream), "-map", "0:v", "-c", "copy",
+    audio_map = ["-map", "0:a?"] if audio else []
+    cmd = [FFMPEG, "-loglevel", "error", *camsrc.input_args(c, c["id"] * 100 + stream), "-map", "0:v", *audio_map, "-c", "copy",
            "-f", "segment", "-segment_time", str(seg), "-segment_atclocktime", "1", "-reset_timestamps", "1",
            "-strftime", "1", os.path.join(d, f"s{stream}_%Y%m%d_%H%M%S.mkv")]
     return subprocess.Popen(cmd)
@@ -192,7 +194,7 @@ def main():
     ap = argparse.ArgumentParser(); ap.add_argument("--dir", default="recordings"); ap.add_argument("--seg", type=int, default=300)
     ap.add_argument("--keep-days", type=float, default=7); ap.add_argument("--motion-only", action="store_true"); a = ap.parse_args()
     root = os.path.abspath(a.dir); os.makedirs(root, exist_ok=True)
-    procs, segs, stop = {}, {}, threading.Event()
+    procs, segs, auds, stop = {}, {}, {}, threading.Event()   # auds: (cam,stream) -> czy start z dzwiekiem (zmiana ustawienia = restart)
     signal.signal(signal.SIGTERM, lambda *_: stop.set()); signal.signal(signal.SIGINT, lambda *_: stop.set())
     urls = {}   # (cam,stream) -> adres RTSP z jakim wystartowal ffmpeg (edycja kamery = restart)
     prog = {}   # (cam,stream) -> (rozmiar, czas ostatniego przyrostu)
@@ -209,7 +211,7 @@ def main():
                     if dk["name"] in paused: np_.add(dk["name"])
             for n in np_ ^ paused: print("recorder: dysk", n, "WSTRZYMANY (RO/pelny/format)" if n in np_ else "wznowiony", flush=True)
             paused = np_
-        want = {}; segof = {}                          # (cam, stream) -> (cam, dysk); segof: dlugosc segmentu
+        want = {}; segof = {}; audios = {}            # (cam, stream) -> (cam, dysk); segof: dlugosc segmentu; audios: nagrywanie dzwieku
         for c in cams.list_cams():
             if not (c["enabled"] and c["ip"] and c["user"]) or cams.auth_blocked(c["id"]): continue
             dk = storage.pick_disk(c["id"])
@@ -219,8 +221,9 @@ def main():
                 if md:
                     want[(c["id"], sm)] = (c, dk)
                     segof[(c["id"], sm)] = SEG_EVENT if md != "CMR" else a.seg   # tryb zdarzeniowy: krotkie segmenty (dokladniejsze pre/post)
+                    audios[(c["id"], sm)] = storage.cam_cfg(c["id"]).get("audio", False)
         for cid, p in list(procs.items()):
-            if cid not in want or p.poll() is not None or where.get(cid) != want[cid][1]["path"] or segs.get(cid) != segof.get(cid) or urls.get(cid) != rtsp_url(want[cid][0], cid[1]):   # zmiana dysku = restart ffmpeg
+            if cid not in want or p.poll() is not None or where.get(cid) != want[cid][1]["path"] or segs.get(cid) != segof.get(cid) or audios.get(cid) != auds.get(cid) or urls.get(cid) != rtsp_url(want[cid][0], cid[1]):   # zmiana dysku/audio = restart ffmpeg
                 if p.poll() is None: p.terminate()
                 del procs[cid]; print("recorder: stop/restart cam", cid, flush=True)
         now = time.time()
@@ -246,8 +249,8 @@ def main():
                 except Exception: pass
         for cid, (c, dk) in want.items():
             if cid not in procs:
-                procs[cid] = start_ff(c, dk["path"], segof[cid], cid[1]); where[cid] = dk["path"]; segs[cid] = segof[cid]; urls[cid] = rtsp_url(c, cid[1])
-                print("recorder: start cam", cid, "->", dk["name"], flush=True)
+                procs[cid] = start_ff(c, dk["path"], segof[cid], cid[1], audios.get(cid, False)); where[cid] = dk["path"]; segs[cid] = segof[cid]; auds[cid] = audios.get(cid, False); urls[cid] = rtsp_url(c, cid[1])
+                print("recorder: start cam", cid, "->", dk["name"], "audio" if audios.get(cid) else "bez dzwieku", flush=True)
         if len(paused) < len(storage.disks()) and time.time() - last_cap > 1:
             last_cap = time.time(); capture_pass(root)
         if time.time() - last_idx > 15: last_idx = time.time(); index_pass(root)

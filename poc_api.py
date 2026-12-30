@@ -224,7 +224,7 @@ def timeline_json(cam, day):
     ev = []
     try:
         c = _dbm.connect(os.path.join(playback.REC_DIR, "events.db"))
-        ev = [list(r) for r in c.execute("SELECT type,start,end FROM ev WHERE cam=? AND end>=? AND start<=? ORDER BY start", (cam, t0, t1))]
+        ev = [list(r) for r in c.execute("SELECT type,start,end,COALESCE(target_type,'') FROM ev WHERE cam=? AND end>=? AND start<=? ORDER BY start", (cam, t0, t1))]
     except Exception:
         pass
     pre = 5
@@ -234,7 +234,8 @@ def timeline_json(cam, day):
 
 
 def export_mp4(cam, t0, t1, stream=0):
-    """Eksport zakresu [t0,t1] (epoch) do MP4 (-c copy). Zwraca sciezke pliku tymczasowego albo None."""
+    """Eksport zakresu [t0,t1] (epoch) do MP4 (-c copy). Audio is re-encoded to AAC for MP4 compatibility.
+    Zwraca sciezke pliku tymczasowego albo None."""
     import tempfile
     rows = playback._rows(cam, t0, t1)
     if not rows: return None
@@ -244,8 +245,12 @@ def export_mp4(cam, t0, t1, stream=0):
     lst.close()
     out = tempfile.NamedTemporaryFile(suffix=".mp4", delete=False); out.close()
     try:
+        # -map 0:v:0 -map 0:a? -c:v copy -c:a aac: video copied, audio re-encoded from G.711/etc to AAC
         r = subprocess.run([os.environ.get("FFMPEG", "ffmpeg"), "-y", "-loglevel", "error", "-f", "concat", "-safe", "0", "-i", lst.name,
-                            "-ss", "%.2f" % off, "-t", "%.2f" % (t1 - t0), "-map", "0:v:0", "-c", "copy", "-movflags", "+faststart", out.name],
+                            "-ss", "%.2f" % off, "-t", "%.2f" % (t1 - t0),
+                            "-map", "0:v:0", "-map", "0:a?",
+                            "-c:v", "copy", "-c:a", "aac",
+                            "-movflags", "+faststart", out.name],
                            capture_output=True, timeout=300)
         if r.returncode != 0 or os.path.getsize(out.name) < 1000:
             print("export: ffmpeg", r.stderr.decode(errors="replace")[-300:], flush=True)
@@ -264,6 +269,6 @@ def events_json(cam=None, typ=None, t0=None, t1=None, before_id=None, limit=50):
     if t0: w.append("end>=?"); a.append(float(t0))
     if t1: w.append("start<=?"); a.append(float(t1))
     if before_id: w.append("id<?"); a.append(int(before_id))
-    rows = c.execute("SELECT id,cam,type,start,end FROM ev WHERE " + " AND ".join(w) + " ORDER BY id DESC LIMIT ?", a + [min(int(limit), 200)]).fetchall()
+    rows = c.execute("SELECT id,cam,type,start,end,target_type FROM ev WHERE " + " AND ".join(w) + " ORDER BY id DESC LIMIT ?", a + [min(int(limit), 200)]).fetchall()
     types = [r[0] for r in c.execute("SELECT DISTINCT type FROM ev WHERE type!='hb' ORDER BY type")]
-    return json.dumps({"events": [{"id": r[0], "cam": r[1], "type": r[2], "start": r[3], "end": r[4]} for r in rows], "types": types})
+    return json.dumps({"events": [{"id": r[0], "cam": r[1], "type": r[2], "start": r[3], "end": r[4], "target_type": r[5] or ""} for r in rows], "types": types})

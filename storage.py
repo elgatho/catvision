@@ -219,10 +219,10 @@ def cam_cfg(cid):
         ch = float(c.get("cont_hours") or 0)
     except (TypeError, ValueError):
         ch = 0.0
-    return {"disk": c.get("disk") or "auto", "keep_days": max(0.0, kd), "cont_hours": max(0.0, ch)}
+    return {"disk": c.get("disk") or "auto", "keep_days": max(0.0, kd), "cont_hours": max(0.0, ch), "audio": bool(c.get("audio", False))}
 
 
-def cam_save(cid, disk=None, keep_days=None, cont_hours=None):
+def cam_save(cid, disk=None, keep_days=None, cont_hours=None, audio=None):
     cfg = _read()
     c = cfg.setdefault("cams", {}).setdefault(str(cid), {})
     if disk is not None:
@@ -241,6 +241,8 @@ def cam_save(cid, disk=None, keep_days=None, cont_hours=None):
             c["cont_hours"] = max(0.0, float(cont_hours))
         except (TypeError, ValueError):
             pass
+    if audio is not None:
+        c["audio"] = bool(audio)
     _write(cfg)
     return cam_cfg(cid)
 
@@ -456,10 +458,11 @@ def status_json(root=None):
 
 
 def api_put(body):
-    """PUT /poc/storage: {"disk":"<nazwa>","settings":{...}} | {"cam":<id>,"disk":"<nazwa>|auto","keep_days":x} | plaski (stare) -> wszystkie."""
+    """PUT /poc/storage: {"disk":"<nazwa>","settings":{...}} | {"cam":<id>,"disk":"<nazwa>|auto","keep_days":x,"audio":bool} | plaski (stare) -> wszystkie."""
     if "cam" in body:
         cam_save(body["cam"], body.get("disk"), "clear" if "keep_days" in body and body["keep_days"] is None else body.get("keep_days"),
-                 "clear" if "cont_hours" in body and body["cont_hours"] is None else body.get("cont_hours"))
+                 "clear" if "cont_hours" in body and body["cont_hours"] is None else body.get("cont_hours"),
+                 body.get("audio"))
     elif "disk" in body and isinstance(body.get("settings"), dict):
         d = disk_by(body["disk"])
         if d:

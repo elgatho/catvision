@@ -89,7 +89,7 @@ def real_cam(ch):
     return c if c and c.get("ip") and c.get("user") and c.get("enabled", 1) else None
 
 
-def stream_playback(sock, n, start, speed=1.0, transcode=True):
+def stream_playback(sock, n, start, speed=1.0, transcode=True, aud=False):
     import tempfile
     sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
     import playback
@@ -119,19 +119,21 @@ def stream_playback(sock, n, start, speed=1.0, transcode=True):
         lst.write("file '%s'\n" % pth.replace("'", "'\\''"))
         if i == 0 and off > 0: lst.write("inpoint %.2f\n" % off)   # nie "-ss" przy concat: dekoder startuje bez klatki odniesienia (szary obraz, #22)
     lst.close()
-    cmd = [FFMPEG, "-loglevel", "error", "-readrate", "%g" % speed, "-readrate_initial_burst", "6", "-flags", "-output_corrupt", "-f", "concat", "-safe", "0", "-i", lst.name, "-map", "0:v:0", "-an"]
+    audio_map = ["-map", "0:a:0?"] if aud else []
+    audio_enc = ["-af", "aresample=async=1:first_pts=0", "-c:a", "aac", "-ar", "16000", "-ac", "1", "-b:a", "32k"] if aud else ["-an"]
+    cmd = [FFMPEG, "-loglevel", "error", "-readrate", "%g" % speed, "-flags", "-output_corrupt", "-f", "concat", "-safe", "0", "-i", lst.name, "-map", "0:v:0", *audio_map]
     if native:
         tag = "hvc1" if video_codec.startswith("hvc1.") else "avc1"
-        cmd += ["-c:v", "copy", "-tag:v", tag]
+        cmd += ["-c:v", "copy", "-tag:v", tag, *audio_enc]
     else:
         cmd += ["-vf", "scale='min(1280,iw)':-2" + (",setpts=PTS/%g" % speed if speed != 1 else ""),
                 "-c:v", "libx264", "-preset", "ultrafast", "-tune", "zerolatency",
-                "-profile:v", "baseline", "-level", "4.0", "-g", "40", "-bf", "0", "-pix_fmt", "yuv420p"]
+                "-profile:v", "baseline", "-level", "4.0", "-g", "40", "-bf", "0", "-pix_fmt", "yuv420p", *audio_enc]
     cmd += ["-movflags", "frag_keyframe+empty_moov+default_base_moof", "-frag_duration", "100000", "-flush_packets", "1", "-f", "mp4", "-"]
     p = None
     try:
         p = subprocess.Popen(cmd, stdout=subprocess.PIPE)
-        ws_send(sock, video_codec.encode(), 1)
+        ws_send(sock, (video_codec + (",mp4a.40.2" if aud else "")).encode(), 1)
         threading.Thread(target=_drain, args=(sock,), daemon=True).start()
         while True:
             d = p.stdout.read1(65536)
@@ -153,7 +155,7 @@ def stream_fmp4(sock, path):
     if q.get("start"):
         try: sp = max(0.5, min(8.0, float(q.get("speed", ["1"])[0])))
         except ValueError: sp = 1.0
-        return stream_playback(sock, n, q["start"][0], sp, transcode)
+        return stream_playback(sock, n, q["start"][0], sp, transcode, aud)
     cam = real_cam(ch)
     if cam:
         from urllib.parse import quote
