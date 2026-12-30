@@ -1371,7 +1371,7 @@ const getSens = xml => { const m = /<sensitivityLevel>(\d+)<\/sensitivityLevel>/
 const setSens = (xml, v) => xml.replace(/<sensitivityLevel>\d+<\/sensitivityLevel>/g, "<sensitivityLevel>" + v + "</sensitivityLevel>");
 const getHighlight = xml => { const m = /<enableHighlight>(true|false)<\/enableHighlight>/.exec(xml); return m ? m[1] === "true" : null; };
 const setHighlight = (xml, v) => xml.replace(/<enableHighlight>(true|false)<\/enableHighlight>/g, "<enableHighlight>" + v + "</enableHighlight>");
-const getTargetType = xml => { const m = /<targetType>([^<]*)<\/targetType>/.exec(xml); return m ? m[1].split(",").map(s => s.trim()) : []; };
+const getTargetType = xml => { const m = /<targetType>([^<]*)<\/targetType>/.exec(xml); return m ? m[1].split(",").map(s => s.trim()).filter(Boolean) : []; };
 const setTargetType = (xml, types) => {
   const t = types.join(",");
   const m = /<targetType>[^<]*<\/targetType>/.exec(xml);
@@ -1415,12 +1415,14 @@ function GridEditor({url, cid}) {
   const [gridLen, setGridLen] = useState(108);
   const paint = useRef(null);
   useEffect(() => {
+    setCells(null);
     if (!xml) return;
-    const g = txt(parseX(xml), "gridMap");
-    // kamera moze nie zwracac gridMap (starsze modele) - domyslnie cala klatka aktywna
-    const len = g.length === 108 || g.length === 90 ? g.length : 108;
+    const doc = parseX(xml), g = txt(doc, "gridMap");
+    // kamera moze zwrocic pusty gridMap (starsze modele) - domyslnie cala klatka aktywna; nieznanego formatu nie nadpisujemy
+    if (!tagsOf(doc, "gridMap")[0] || (g && g.length !== 108 && g.length !== 90)) { setMsg("Unsupported grid format."); return; }
+    const len = g.length || 108;
     setGridLen(len);
-    const grid = g.length === len ? g : "f".repeat(len);
+    const grid = g || "f".repeat(len);
     const rows = len / 6;
     setCells(Array.from({length: rows * 22}, (_, i) => { const r = Math.floor(i / 22), c = i % 22; return (parseInt(grid.substr(r * 6 + (c >> 2), 1), 16) >> (3 - (c & 3)) & 1) === 1; }));
   }, [xml]);
@@ -1590,15 +1592,16 @@ function EventCfgBody({sel}) {
   const sens = xml ? getSens(xml) : null;
   const hl = xml ? getHighlight(xml) : null;
   const tt = xml ? getTargetType(xml) : [];
+  const hasTarget = !!xml && /<targetType>/.test(xml);
   const [sv, setSv] = useState(null);
   const [hlv, setHlv] = useState(hl);
   const [ttv, setTtv] = useState(tt);
-  useEffect(() => setSv(sens), [sens]);
-  useEffect(() => setHlv(hl), [hl]);
-  useEffect(() => setTtv(tt), [tt]);
+  // zaleznosc od xml, nie od tt: tt to nowa tablica przy kazdym renderze (petla renderowania)
+  const syncFromXml = () => { setHlv(hl); setTtv(tt); setSv(sens); };
+  useEffect(syncFromXml, [xml]);
   const onHighlightChange = async e => { const v = e.target.checked; setHlv(v); await saveAll({hlv: v}); };
   const onTargetChange = async (t, e) => { const v = e.target.checked; const i = ttv.indexOf(t); const nv = v && i < 0 ? [...ttv, t] : (!v && i >= 0 ? ttv.filter(x => x !== t) : ttv); setTtv(nv); await saveAll({ttv: nv}); };
-  const onSensChange = async e => { const v = +e.target.value; setSv(v); await saveAll({sv: v}); };
+  const onSensChange = async e => { const v = +e.target.value; setSv(v); await saveAll({sv: v}); };  // zapis dopiero po puszczeniu suwaka
   const saveAll = async (updates = {}) => {
     try {
       let x = xml;
@@ -1607,11 +1610,11 @@ function EventCfgBody({sel}) {
       if (updates.sv != null) x = setSens(x, updates.sv);
       await api(url, {method: "PUT", headers: XH, body: x});
       setXml(x); setMsg("Saved.");
-    } catch (e) { setMsg("Not saved: " + e.message); }
+    } catch (e) { syncFromXml(); setMsg("Not saved: " + e.message); }
   };
   const highlightCtrl = cap === "motion" && hl != null ? html`<label class="chk"><input type="checkbox" checked=${!!hlv} onChange=${onHighlightChange}/> Enable Dynamic Analysis for Motion</label>` : null;
-  const targetCtrl = cap === "motion" && tt.length > 0 ? html`<div style="margin:8px 0"><b>Detection Target:</b> ${["human", "vehicle"].map(t => html`<label class="chk" style="display:inline-block;margin-right:12px"><input type="checkbox" checked=${ttv.includes(t)} onChange=${e => onTargetChange(t, e)}/> ${t.charAt(0).toUpperCase() + t.slice(1)}</label>`)}</div>` : null;
-  const sensCtrl = sens != null && sv != null ? html`<label style="max-width:340px">Sensitivity: <b>${sv}</b><input style="width:100%" type="range" min=${cap === "face" ? 1 : 0} max=${cap === "face" ? 5 : 100} value=${sv} onInput=${onSensChange}/></label>` : null;
+  const targetCtrl = cap === "motion" && hasTarget ? html`<div style="margin:8px 0"><b>Detection Target:</b> ${["human", "vehicle"].map(t => html`<label class="chk" style="display:inline-block;margin-right:12px"><input type="checkbox" checked=${ttv.includes(t)} onChange=${e => onTargetChange(t, e)}/> ${t.charAt(0).toUpperCase() + t.slice(1)}</label>`)}</div>` : null;
+  const sensCtrl = sens != null && sv != null ? html`<label style="max-width:340px">Sensitivity: <b>${sv}</b><input style="width:100%" type="range" min=${cap === "face" ? 1 : 0} max=${cap === "face" ? 5 : 100} value=${sv} onInput=${e => setSv(+e.target.value)} onChange=${onSensChange}/></label>` : null;
   return html`<div>
     <${PageHead} title=${fname} sub=${"Configure " + fname.toLowerCase() + " detection, zones, and alerts."}/>
     ${err && html`<div class="err">Cannot load capabilities: ${err}</div>`}
