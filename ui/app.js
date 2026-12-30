@@ -1298,7 +1298,15 @@ function Playback() {
   const start = (t, sp = speed, au = audio) => { t0ref.current = Date.now(); setPausedAt(null); setPos(t); setPlay({t, speed: sp, audio: au, k: Math.random()}); };
   const togglePause = () => { if (play) { setPausedAt(pos || play.t); setPlay(null); } else if (pausedAt != null) { start(pausedAt, speed, audio); } };
   const toggleAudio = () => { const na = !audio; setAudio(na); if (play) start(pos || play.t, speed, na); };
-  const click = e => { const r = e.currentTarget.getBoundingClientRect(); start(w0 + (e.clientX - r.left) / r.width * span); };
+  const click = e => {
+    const r = e.currentTarget.getBoundingClientRect();
+    const clickPos = w0 + (e.clientX - r.left) / r.width * span;
+    // W srodku nagrania: odtwarzaj od miejsca klikniecia; w luki pomiedzy segmentami:
+    // przeskocz do poczatku nastepnego segmentu (tak sam startuje strumien)
+    const inRec = tl.rec.some(v => v[0] <= clickPos && v[1] >= clickPos);
+    const nextRec = inRec ? null : tl.rec.find(v => v[0] > clickPos);
+    start(nextRec ? nextRec[0] : clickPos);
+  };
   const evs = tl.ev.filter(v => !evf || evKey(v[0]) === evf);
   const evTypes = {}; tl.ev.forEach(v => { const k = evKey(v[0]); evTypes[k] = (evTypes[k] || 0) + 1; });
   const preSec = tl.pre || 0;
