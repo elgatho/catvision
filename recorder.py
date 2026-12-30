@@ -194,7 +194,7 @@ def main():
     ap = argparse.ArgumentParser(); ap.add_argument("--dir", default="recordings"); ap.add_argument("--seg", type=int, default=300)
     ap.add_argument("--keep-days", type=float, default=7); ap.add_argument("--motion-only", action="store_true"); a = ap.parse_args()
     root = os.path.abspath(a.dir); os.makedirs(root, exist_ok=True)
-    procs, segs, stop = {}, {}, threading.Event()
+    procs, segs, auds, stop = {}, {}, {}, threading.Event()   # auds: (cam,stream) -> czy start z dzwiekiem (zmiana ustawienia = restart)
     signal.signal(signal.SIGTERM, lambda *_: stop.set()); signal.signal(signal.SIGINT, lambda *_: stop.set())
     urls = {}   # (cam,stream) -> adres RTSP z jakim wystartowal ffmpeg (edycja kamery = restart)
     prog = {}   # (cam,stream) -> (rozmiar, czas ostatniego przyrostu)
@@ -223,7 +223,7 @@ def main():
                     segof[(c["id"], sm)] = SEG_EVENT if md != "CMR" else a.seg   # tryb zdarzeniowy: krotkie segmenty (dokladniejsze pre/post)
                     audios[(c["id"], sm)] = storage.cam_cfg(c["id"]).get("audio", False)
         for cid, p in list(procs.items()):
-            if cid not in want or p.poll() is not None or where.get(cid) != want[cid][1]["path"] or segs.get(cid) != segof.get(cid) or audios.get(cid) != aud.get(cid) or urls.get(cid) != rtsp_url(want[cid][0], cid[1]):   # zmiana dysku/audio = restart ffmpeg
+            if cid not in want or p.poll() is not None or where.get(cid) != want[cid][1]["path"] or segs.get(cid) != segof.get(cid) or audios.get(cid) != auds.get(cid) or urls.get(cid) != rtsp_url(want[cid][0], cid[1]):   # zmiana dysku/audio = restart ffmpeg
                 if p.poll() is None: p.terminate()
                 del procs[cid]; print("recorder: stop/restart cam", cid, flush=True)
         now = time.time()
@@ -249,7 +249,7 @@ def main():
                 except Exception: pass
         for cid, (c, dk) in want.items():
             if cid not in procs:
-                procs[cid] = start_ff(c, dk["path"], segof[cid], cid[1], audios.get(cid, False)); where[cid] = dk["path"]; segs[cid] = segof[cid]; urls[cid] = rtsp_url(c, cid[1])
+                procs[cid] = start_ff(c, dk["path"], segof[cid], cid[1], audios.get(cid, False)); where[cid] = dk["path"]; segs[cid] = segof[cid]; auds[cid] = audios.get(cid, False); urls[cid] = rtsp_url(c, cid[1])
                 print("recorder: start cam", cid, "->", dk["name"], "audio" if audios.get(cid) else "bez dzwieku", flush=True)
         if len(paused) < len(storage.disks()) and time.time() - last_cap > 1:
             last_cap = time.time(); capture_pass(root)
