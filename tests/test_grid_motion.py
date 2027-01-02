@@ -3,10 +3,11 @@ Tests grid_set/grid_cells parsing of 90-char (15 rows, older models) and
 108-char (18 rows) gridMap strings, and mask_file PGM generation.
 Setup-agnostic: uses temp DB and synthetic camera ids, no reliance on
 specific camera configurations or running cameras."""
-import os, sys, tempfile, re
+import os, sys, tempfile, re, time
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
+import db as _dbm
 import cams, motion, events, playback
 
 
@@ -336,6 +337,57 @@ def test_timeline_json_includes_target_type():
             out = _json.loads(poc_api.timeline_json(1, day))
             assert out["ev"], "expected at least one event on the timeline"
             assert out["ev"][0][3] == "vehicle", out["ev"][0]   # 4th column = target_type
+        finally:
+            playback.REC_DIR = old_rec_dir
+            cams.DB = old_cams_db
+
+
+# ---------- Migration: pre-existing events.db without target_type column ----------
+
+def _legacy_events_db(temp_dir):
+    """events.db in temp_dir created WITHOUT target_type column (legacy schema)."""
+    playback.REC_DIR = temp_dir
+    events._EV_OPEN.clear(); events._EV_META.clear()
+    c = _dbm.connect(os.path.join(temp_dir, "events.db"))
+    c.execute("CREATE TABLE ev(id INTEGER PRIMARY KEY, cam INTEGER, type TEXT, start REAL, end REAL)")
+    c.execute("INSERT INTO ev(cam,type,start,end) VALUES(1,'vmd',?,?)", (time.time(), time.time() + 10))
+    c.commit()
+    c.close()
+
+
+def test_events_json_migrates_legacy_db():
+    """events_json must not fail with 'no such column: target_type' on legacy events.db."""
+    import json as _json
+    import poc_api
+    old_rec_dir = playback.REC_DIR
+    old_cams_db = cams.DB
+    with tempfile.TemporaryDirectory() as temp_dir:
+        cams.DB = os.path.join(temp_dir, "nvr.db")
+        try:
+            _legacy_events_db(temp_dir)
+            out = _json.loads(poc_api.events_json(cam="1"))
+            assert out["events"], "expected at least one event"
+            assert out["events"][0]["target_type"] == "", out["events"][0]
+        finally:
+            playback.REC_DIR = old_rec_dir
+            cams.DB = old_cams_db
+
+
+def test_timeline_json_migrates_legacy_db():
+    """timeline_json must not fail with 'no such column: target_type' on legacy events.db."""
+    import json as _json
+    import time as _time
+    import poc_api
+    old_rec_dir = playback.REC_DIR
+    old_cams_db = cams.DB
+    with tempfile.TemporaryDirectory() as temp_dir:
+        cams.DB = os.path.join(temp_dir, "nvr.db")
+        try:
+            _legacy_events_db(temp_dir)
+            day = _time.strftime("%Y-%m-%d", _time.localtime())
+            out = _json.loads(poc_api.timeline_json(1, day))
+            assert out["ev"], "expected at least one event on the timeline"
+            assert out["ev"][0][3] == "", out["ev"][0]   # 4th column = target_type (empty after migration)
         finally:
             playback.REC_DIR = old_rec_dir
             cams.DB = old_cams_db

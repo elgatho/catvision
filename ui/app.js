@@ -33,6 +33,7 @@ const EV = {vmd: "Motion", motion: "Motion", linedetection: "Line crossed", fiel
   videoloss: "Signal lost", diskerror: "Disk problem", diskfull: "Disk full", regionEntrance: "Entered zone", regionExiting: "Left zone", PIR: "Body heat (PIR)", intercom: "Doorbell"};
 const evName = t => EV[t] || String(t || "Event").replace(/([a-z])([A-Z])/g, "$1 $2").replace(/^./, c => c.toUpperCase());
 const evKey = t => t === "vmd" ? "motion" : t;
+const TARGET_TYPE_EVENTS = new Set(["vmd", "linedetection", "fielddetection", "regionentrance", "regionexiting"]);
 const EVCOL = {motion: "#e08a00", PIR: "#8e44ad", linedetection: "#2e86de", fielddetection: "#c0392b", tamperdetection: "#d81b60", shelteralarm: "#d81b60",
   videoloss: "#7f8c8d", diskerror: "#6d4c41", diskfull: "#6d4c41", regionEntrance: "#16a085", regionExiting: "#27ae60", intercom: "#0d9488"};
 const evCol = t => { t = evKey(t); if (EVCOL[t]) return EVCOL[t]; let h = 0; for (const ch of String(t)) h = (h * 31 + ch.charCodeAt(0)) % 360; return "hsl(" + h + ",60%,45%)"; };
@@ -1218,7 +1219,7 @@ function Events() {
     ${err && html`<div class="err" style="margin-bottom:10px">${err}</div>`}
     <div class="evlist">
       ${list.map(e => html`<a class="evrow" key=${e.id} href="javascript:void 0" onClick=${() => open(e)}>
-        <span class="evt"><span class="evdot" style=${"background:" + evCol(e.type)}></span>${evName(e.type)}${e.target_type ? html`<span class="evtag">${e.target_type.charAt(0).toUpperCase() + e.target_type.slice(1)}</span>` : ""}</span>
+        <span class="evt"><span class="evdot" style=${"background:" + evCol(e.type)}></span>${evName(e.type)}${(TARGET_TYPE_EVENTS.has(e.type.toLowerCase()) && e.target_type) ? html`<span class="evtag">${e.target_type.charAt(0).toUpperCase() + e.target_type.slice(1)}</span>` : ""}</span>
         <span class="evc">${cn(e.cam)}</span>
         <span class="evw">${new Date(e.start * 1000).toLocaleString([], {day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit"})}</span>
         <span class="evd">${Math.max(0, Math.round(e.end - e.start))} s</span>
@@ -1343,7 +1344,7 @@ function Playback() {
       </div>
       <div class="tl" onClick=${click} onWheel=${wheel}>
         ${tl.rec.map(([a, b]) => html`<i class="rec" style=${"left:" + x(a) + "%;width:" + Math.max(0.15, x(b) - x(a)) + "%"}></i>`)}
-        ${evs.map(([ty, a, b, tt]) => html`<i class="evm evm-tt-${tt || 'basic'}" title=${evName(ty) + (tt && tt !== "basic" ? " (" + tt.charAt(0).toUpperCase() + tt.slice(1) + ")" : "") + " " + hms(a)} onClick=${e => { e.stopPropagation(); start(a - preSec); }} style=${"background:" + evCol(ty) + ";left:" + x(a) + "%;width:" + Math.max(0.3, x(b) - x(a)) + "%"}></i>`)}
+        ${evs.map(([ty, a, b, tt]) => html`<i class="evm${TARGET_TYPE_EVENTS.has(ty.toLowerCase()) ? ' evm-tt-' + (tt || 'basic') : ''}" title=${evName(ty) + (TARGET_TYPE_EVENTS.has(ty.toLowerCase()) && tt && tt !== 'basic' ? " (" + tt.charAt(0).toUpperCase() + tt.slice(1) + ")" : "") + " " + hms(a)} onClick=${e => { e.stopPropagation(); start(a - preSec); }} style=${"background:" + evCol(ty) + ";left:" + x(a) + "%;width:" + Math.max(0.3, x(b) - x(a)) + "%"}></i>`)}
         ${ticks.map(t => html`<b class="tk" style=${"left:" + x(t) + "%"}><span>${tlab(t)}</span></b>`)}
         ${sel[0] != null && sel[1] != null && sel[1] > sel[0] && html`<i class="selr" style=${"left:" + x(sel[0]) + "%;width:" + (x(sel[1]) - x(sel[0])) + "%"}></i>`}
         ${pos != null && pos >= w0 && pos <= w0 + span && html`<u class="cur" style=${"left:" + x(pos) + "%"}></u>`}

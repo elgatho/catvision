@@ -8,7 +8,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import db as _dbm
 import conf
 import mailer, mqttha
-import cams, playback, storage
+import cams, playback, storage, events
 import camproxy
 
 # ---------- System > Maintenance (logi, zasoby, status) ----------
@@ -224,6 +224,7 @@ def timeline_json(cam, day):
     ev = []
     try:
         c = _dbm.connect(os.path.join(playback.REC_DIR, "events.db"))
+        events._evdb()   # ensure target_type column exists on pre-existing events.db
         ev = [list(r) for r in c.execute("SELECT type,start,end,COALESCE(target_type,'') FROM ev WHERE cam=? AND end>=? AND start<=? ORDER BY start", (cam, t0, t1))]
     except Exception:
         pass
@@ -263,6 +264,7 @@ def export_mp4(cam, t0, t1, stream=0):
 def events_json(cam=None, typ=None, t0=None, t1=None, before_id=None, limit=50):
     """Lista zdarzen (najnowsze pierwsze) z filtrami; kursor = before_id. Typy techniczne (hb, src) pomijane."""
     c = _dbm.connect(os.path.join(playback.REC_DIR, "events.db"))
+    events._evdb()   # ensure target_type column exists on pre-existing events.db
     w, a = ["type NOT IN ('hb')"], []
     if cam: w.append("cam=?"); a.append(int(cam))
     if typ: w.append("type=?"); a.append(typ)
