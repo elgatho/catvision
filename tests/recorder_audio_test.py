@@ -71,6 +71,26 @@ class CamAudioSettingTest(unittest.TestCase):
         self.assertEqual((cfg["disk"], cfg["keep_days"], cfg["cont_hours"], cfg["audio"]), ("hdd1", 3.0, 1.0, True))
 
 
+class ScheduleAudioTest(unittest.TestCase):
+    def test_schedule_audio_defaults_on_and_reads_track_setting(self):
+        with tempfile.TemporaryDirectory() as root:
+            self.assertTrue(storage.schedule_audio(1, root=root))
+            body = '<Track><id>101</id><SaveAudio>false</SaveAudio></Track>'
+            status, _ = storage.tracks_handle("PUT", "/ISAPI/ContentMgmt/record/tracks",
+                                              body, root)
+            self.assertEqual(status, 200)
+            self.assertFalse(storage.schedule_audio(1, root=root))
+
+    def test_recording_requires_camera_and_schedule_opt_ins(self):
+        for camera_audio in (False, True):
+            for schedule_audio in (False, True):
+                with self.subTest(camera_audio=camera_audio, schedule_audio=schedule_audio), \
+                     patch.object(recorder.storage, "cam_cfg", return_value={"audio": camera_audio}), \
+                     patch.object(recorder.storage, "schedule_audio", return_value=schedule_audio):
+                    self.assertEqual(recorder.record_audio_enabled(1, D, 1),
+                                     camera_audio and schedule_audio)
+
+
 class ExportMp4AudioTest(unittest.TestCase):
     """Eksport MP4: wideo kopiowane, audio (zwykle G.711) re-enkodowane do AAC."""
 

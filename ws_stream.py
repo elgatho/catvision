@@ -1,7 +1,7 @@
 """WebSocket live-view (jsVideoPlugin, protokol 'DirectDeviceCustom' 0.1) z testowym strumieniem FFmpeg.
 Klient: ws://host:7681/<kanał*100+strumień>?version=0.1&cipherSuites=0&sessionID=..
 Klient po otwarciu wysyła 44B playCmd; serwer odpowiada 40B nagłówkiem 'IMKH' i dalej strumieniem PS."""
-import socket, threading, struct, hashlib, base64, subprocess, sys, os, time
+import socket, threading, struct, hashlib, base64, subprocess, sys, os, time, json
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from codecstr import codec_from_probe as _codec_from_probe
 
@@ -67,6 +67,33 @@ def test_source(ch, stream):
             "-g", "25", "-bf", "0", "-an", "-f", "mpeg", "-"]
 
 
+def _segment_has_audio(path):
+    ffprobe = os.environ.get("FFPROBE", "ffprobe")
+    try:
+        probe = subprocess.run([ffprobe, "-v", "error", "-select_streams", "a:0",
+                                "-show_entries", "stream=index", "-of", "json", path],
+                               capture_output=True, text=True, timeout=25)
+        if probe.returncode:
+            raise RuntimeError("ffprobe failed: %s" % probe.stderr.strip())
+        return bool(json.loads(probe.stdout).get("streams"))
+    except (OSError, subprocess.SubprocessError, RuntimeError, ValueError) as e:
+        print("WS playback audio probe failed; disabling audio: %s" % e, flush=True)
+        return False
+
+
+def _audio_filter(speed):
+    filters = ["aresample=async=1:first_pts=0"]
+    while speed > 2.0:
+        filters.append("atempo=2")
+        speed /= 2.0
+    while speed < 0.5:
+        filters.append("atempo=0.5")
+        speed /= 0.5
+    if abs(speed - 1.0) > 1e-9:
+        filters.append("atempo=%g" % speed)
+    return ",".join(filters)
+
+
 def stream_rtp(sock, ch, st):
     us = socket.socket(socket.AF_INET, socket.SOCK_DGRAM); us.bind(("127.0.0.1", 0)); port = us.getsockname()[1]
     cmd = test_source(ch, st)[:-3] + ["-bsf:v", "dump_extra=freq=keyframe", "-f", "rtp", "-payload_type", "96", f"rtp://127.0.0.1:{port}"]
@@ -99,6 +126,8 @@ def stream_playback(sock, n, start, speed=1.0, transcode=True, aud=False):
     if not segs:
         ws_send(sock, b"", 8); return
     off = max(0.0, t0 - segs[0][1])
+    # The concat demuxer exposes the first segment's stream layout.
+    aud = aud and _segment_has_audio(segs[0][0])
     native = not transcode and speed == 1.0
     video_codec = "avc1.42C028"
     if native:
@@ -120,7 +149,7 @@ def stream_playback(sock, n, start, speed=1.0, transcode=True, aud=False):
         if i == 0 and off > 0: lst.write("inpoint %.2f\n" % off)   # nie "-ss" przy concat: dekoder startuje bez klatki odniesienia (szary obraz, #22)
     lst.close()
     audio_map = ["-map", "0:a:0?"] if aud else []
-    audio_enc = ["-af", "aresample=async=1:first_pts=0", "-c:a", "aac", "-ar", "16000", "-ac", "1", "-b:a", "32k"] if aud else ["-an"]
+    audio_enc = ["-af", _audio_filter(speed), "-c:a", "aac", "-ar", "16000", "-ac", "1", "-b:a", "32k"] if aud else ["-an"]
     cmd = [FFMPEG, "-loglevel", "error", "-readrate", "%g" % speed, "-flags", "-output_corrupt", "-f", "concat", "-safe", "0", "-i", lst.name, "-map", "0:v:0", *audio_map]
     if native:
         tag = "hvc1" if video_codec.startswith("hvc1.") else "avc1"

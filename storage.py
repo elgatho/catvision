@@ -617,6 +617,24 @@ def tracks_handle(method, path, body="", root=None):
 _SCH_CACHE = {"mt": None, "d": {}}
 
 
+def _schedule_track(cid, root=None, sub=1):
+    tid = f"{cid}0{sub}"
+    try:
+        mt = os.stat(_tr_path(root)).st_mtime
+    except OSError:
+        mt = 0
+    if _SCH_CACHE["mt"] != mt:
+        _SCH_CACHE["mt"], _SCH_CACHE["d"] = mt, _tr_load(root)
+    return _SCH_CACHE["d"].get(tid) or _tr_default(tid)
+
+
+def schedule_audio(cid, root=None, sub=1):
+    """Whether the selected recording track requests audio in its schedule."""
+    x = _schedule_track(cid, root, sub)
+    value = re.search(r"<SaveAudio>(.*?)</SaveAudio>", x, re.S)
+    return (value.group(1).strip().lower() if value else "true") == "true"
+
+
 def _tsec(t):
     try:
         h, m, sec = (int(x) for x in t.split(":"))
@@ -685,14 +703,7 @@ def is_holiday(lt=None):
 def schedule_mode(cid, ts=None, root=None, sub=1):
     """Tryb nagrywania kamery wg harmonogramu panelu w chwili ts (czas lokalny).
     Zwraca (mode|None, pre_s, post_s). mode: 'CMR' ciagle, 'MOTION' (i inne zdarzeniowe) wg zdarzen, None = nie nagrywaj."""
-    tid = f"{cid}0{sub}"
-    try:
-        mt = os.stat(_tr_path(root)).st_mtime
-    except OSError:
-        mt = 0
-    if _SCH_CACHE["mt"] != mt:
-        _SCH_CACHE["mt"], _SCH_CACHE["d"] = mt, _tr_load(root)
-    x = _SCH_CACHE["d"].get(tid) or _tr_default(tid)
+    x = _schedule_track(cid, root, sub)
     g = lambda t, d="": (re.search(rf"<{t}>(.*?)</{t}>", x, re.S) or [None, d])[1]
     pre, post = int(g("PreRecordTimeSeconds", "5") or 5), int(g("PostRecordTimeSeconds", "5") or 5)
     if g("Enable", "true") == "false" or g("enableSchedule", "true") == "false":

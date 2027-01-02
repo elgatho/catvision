@@ -12,19 +12,26 @@ import ws_stream
 
 
 class StreamPlaybackTest(unittest.TestCase):
-    def run_playback(self, codec, speed=1.0, transcode=False, probe_returncode=0, probe_error=None, aud=False):
+    def run_playback(self, codec, speed=1.0, transcode=False, probe_returncode=0,
+                     probe_error=None, aud=False, audio_present=True):
         extra = (bytes([1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 120]).hex()
                  if codec == "hevc" else "0142c01f")
         probe_data = {"streams": [{
             "codec_name": codec,
             "extradata": "00000000: " + extra,
         }]}
-        probe = Mock(returncode=probe_returncode, stdout=json.dumps(probe_data), stderr="probe error")
+        video_probe = Mock(returncode=probe_returncode, stdout=json.dumps(probe_data), stderr="probe error")
+        audio_data = {"streams": [{"index": 1}]} if audio_present else {"streams": []}
+        audio_probe = Mock(returncode=0, stdout=json.dumps(audio_data), stderr="")
+        def run_probe(command, **kwargs):
+            if "-select_streams" in command and command[command.index("-select_streams") + 1] == "a:0":
+                return audio_probe
+            return video_probe
         process = Mock()
         process.stdout.read1.return_value = b""
         with patch.object(playback, "parse_ts", return_value=100), \
              patch.object(playback, "_rows", return_value=[("/recording/segment.mkv", 100, 110, 1)]), \
-             patch.object(ws_stream.subprocess, "run", return_value=probe) as ffprobe, \
+             patch.object(ws_stream.subprocess, "run", side_effect=run_probe) as ffprobe, \
              patch.object(ws_stream.subprocess, "Popen", return_value=process) as popen, \
              patch.object(ws_stream, "ws_send") as send, \
              patch.object(ws_stream.threading, "Thread"):
@@ -102,6 +109,18 @@ class StreamPlaybackTest(unittest.TestCase):
                 self.assertIn("0:a:0?", maps)
                 self.assertEqual(command[command.index("-c:a") + 1], "aac")
                 self.assertEqual(codec_header, "avc1.42C01F,mp4a.40.2" if native else "avc1.42C028,mp4a.40.2")
+
+    def test_audio_codec_is_omitted_when_segment_has_no_audio(self):
+        command, codec_header, _ = self.run_playback("h264", aud=True, audio_present=False)
+        self.assertNotIn("mp4a", codec_header)
+        self.assertIn("-an", command)
+        self.assertNotIn("0:a:0?", command)
+
+    def test_transcoded_audio_uses_atempo_for_playback_speed(self):
+        command, codec_header, _ = self.run_playback("h264", speed=4.0, transcode=True, aud=True)
+        audio_filter = command[command.index("-af") + 1]
+        self.assertEqual(audio_filter, "aresample=async=1:first_pts=0,atempo=2,atempo=2")
+        self.assertEqual(codec_header, "avc1.42C028,mp4a.40.2")
 
 
 if __name__ == "__main__":

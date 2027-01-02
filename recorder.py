@@ -33,6 +33,11 @@ def start_ff(c, disk_path, seg, stream=1, audio=False):
     return subprocess.Popen(cmd)
 
 
+def record_audio_enabled(cid, root, stream):
+    return bool(storage.cam_cfg(cid).get("audio", False) and
+                storage.schedule_audio(cid, root=root, sub=stream))
+
+
 _CLOSED = None   # sciezki juz zamknietych (closed=1) segmentow - nie sa ponownie stat-owane/zapisywane
 
 
@@ -221,7 +226,7 @@ def main():
                 if md:
                     want[(c["id"], sm)] = (c, dk)
                     segof[(c["id"], sm)] = SEG_EVENT if md != "CMR" else a.seg   # tryb zdarzeniowy: krotkie segmenty (dokladniejsze pre/post)
-                    audios[(c["id"], sm)] = storage.cam_cfg(c["id"]).get("audio", False)
+                    audios[(c["id"], sm)] = record_audio_enabled(c["id"], root, sm)
         for cid, p in list(procs.items()):
             if cid not in want or p.poll() is not None or where.get(cid) != want[cid][1]["path"] or segs.get(cid) != segof.get(cid) or audios.get(cid) != auds.get(cid) or urls.get(cid) != rtsp_url(want[cid][0], cid[1]):   # zmiana dysku/audio = restart ffmpeg
                 if p.poll() is None: p.terminate()
