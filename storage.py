@@ -219,10 +219,10 @@ def cam_cfg(cid):
         ch = float(c.get("cont_hours") or 0)
     except (TypeError, ValueError):
         ch = 0.0
-    return {"disk": c.get("disk") or "auto", "keep_days": max(0.0, kd), "cont_hours": max(0.0, ch)}
+    return {"disk": c.get("disk") or "auto", "keep_days": max(0.0, kd), "cont_hours": max(0.0, ch), "audio": bool(c.get("audio", False))}
 
 
-def cam_save(cid, disk=None, keep_days=None, cont_hours=None):
+def cam_save(cid, disk=None, keep_days=None, cont_hours=None, audio=None):
     cfg = _read()
     c = cfg.setdefault("cams", {}).setdefault(str(cid), {})
     if disk is not None:
@@ -241,6 +241,8 @@ def cam_save(cid, disk=None, keep_days=None, cont_hours=None):
             c["cont_hours"] = max(0.0, float(cont_hours))
         except (TypeError, ValueError):
             pass
+    if audio is not None:
+        c["audio"] = bool(audio)
     _write(cfg)
     return cam_cfg(cid)
 
@@ -456,10 +458,11 @@ def status_json(root=None):
 
 
 def api_put(body):
-    """PUT /poc/storage: {"disk":"<nazwa>","settings":{...}} | {"cam":<id>,"disk":"<nazwa>|auto","keep_days":x} | plaski (stare) -> wszystkie."""
+    """PUT /poc/storage: {"disk":"<nazwa>","settings":{...}} | {"cam":<id>,"disk":"<nazwa>|auto","keep_days":x,"audio":bool} | plaski (stare) -> wszystkie."""
     if "cam" in body:
         cam_save(body["cam"], body.get("disk"), "clear" if "keep_days" in body and body["keep_days"] is None else body.get("keep_days"),
-                 "clear" if "cont_hours" in body and body["cont_hours"] is None else body.get("cont_hours"))
+                 "clear" if "cont_hours" in body and body["cont_hours"] is None else body.get("cont_hours"),
+                 body.get("audio"))
     elif "disk" in body and isinstance(body.get("settings"), dict):
         d = disk_by(body["disk"])
         if d:
@@ -614,6 +617,24 @@ def tracks_handle(method, path, body="", root=None):
 _SCH_CACHE = {"mt": None, "d": {}}
 
 
+def _schedule_track(cid, root=None, sub=1):
+    tid = f"{cid}0{sub}"
+    try:
+        mt = os.stat(_tr_path(root)).st_mtime
+    except OSError:
+        mt = 0
+    if _SCH_CACHE["mt"] != mt:
+        _SCH_CACHE["mt"], _SCH_CACHE["d"] = mt, _tr_load(root)
+    return _SCH_CACHE["d"].get(tid) or _tr_default(tid)
+
+
+def schedule_audio(cid, root=None, sub=1):
+    """Whether the selected recording track requests audio in its schedule."""
+    x = _schedule_track(cid, root, sub)
+    value = re.search(r"<SaveAudio>(.*?)</SaveAudio>", x, re.S)
+    return (value.group(1).strip().lower() if value else "true") == "true"
+
+
 def _tsec(t):
     try:
         h, m, sec = (int(x) for x in t.split(":"))
@@ -682,14 +703,7 @@ def is_holiday(lt=None):
 def schedule_mode(cid, ts=None, root=None, sub=1):
     """Tryb nagrywania kamery wg harmonogramu panelu w chwili ts (czas lokalny).
     Zwraca (mode|None, pre_s, post_s). mode: 'CMR' ciagle, 'MOTION' (i inne zdarzeniowe) wg zdarzen, None = nie nagrywaj."""
-    tid = f"{cid}0{sub}"
-    try:
-        mt = os.stat(_tr_path(root)).st_mtime
-    except OSError:
-        mt = 0
-    if _SCH_CACHE["mt"] != mt:
-        _SCH_CACHE["mt"], _SCH_CACHE["d"] = mt, _tr_load(root)
-    x = _SCH_CACHE["d"].get(tid) or _tr_default(tid)
+    x = _schedule_track(cid, root, sub)
     g = lambda t, d="": (re.search(rf"<{t}>(.*?)</{t}>", x, re.S) or [None, d])[1]
     pre, post = int(g("PreRecordTimeSeconds", "5") or 5), int(g("PostRecordTimeSeconds", "5") or 5)
     if g("Enable", "true") == "false" or g("enableSchedule", "true") == "false":

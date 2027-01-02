@@ -234,7 +234,8 @@ def timeline_json(cam, day):
 
 
 def export_mp4(cam, t0, t1, stream=0):
-    """Eksport zakresu [t0,t1] (epoch) do MP4 (-c copy). Zwraca sciezke pliku tymczasowego albo None."""
+    """Eksport zakresu [t0,t1] (epoch) do MP4 (-c copy). Audio is re-encoded to AAC for MP4 compatibility.
+    Zwraca sciezke pliku tymczasowego albo None."""
     import tempfile
     rows = playback._rows(cam, t0, t1)
     if not rows: return None
@@ -244,8 +245,12 @@ def export_mp4(cam, t0, t1, stream=0):
     lst.close()
     out = tempfile.NamedTemporaryFile(suffix=".mp4", delete=False); out.close()
     try:
+        # -map 0:v:0 -map 0:a? -c:v copy -c:a aac: video copied, audio re-encoded from G.711/etc to AAC
         r = subprocess.run([os.environ.get("FFMPEG", "ffmpeg"), "-y", "-loglevel", "error", "-f", "concat", "-safe", "0", "-i", lst.name,
-                            "-ss", "%.2f" % off, "-t", "%.2f" % (t1 - t0), "-map", "0:v:0", "-c", "copy", "-movflags", "+faststart", out.name],
+                            "-ss", "%.2f" % off, "-t", "%.2f" % (t1 - t0),
+                            "-map", "0:v:0", "-map", "0:a?",
+                            "-c:v", "copy", "-c:a", "aac",
+                            "-movflags", "+faststart", out.name],
                            capture_output=True, timeout=300)
         if r.returncode != 0 or os.path.getsize(out.name) < 1000:
             print("export: ffmpeg", r.stderr.decode(errors="replace")[-300:], flush=True)
